@@ -660,7 +660,13 @@ function bpges_generate_notification( BPGES_Queued_Item $queued_item ) {
 	$group_status = $sub ? $sub->type : '';
 
 	$activity = new BP_Activity_Activity( $activity_id );
-	$group    = groups_get_group(
+
+	// The item may have been deleted or marked as spam since it was queued.
+	if ( empty( $activity->id ) || $activity->is_spam ) {
+		return;
+	}
+
+	$group = groups_get_group(
 		array(
 			'group_id' => $group_id,
 		)
