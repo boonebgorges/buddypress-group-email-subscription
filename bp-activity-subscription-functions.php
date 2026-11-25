@@ -55,7 +55,7 @@ function ass_get_group_unsubscribe_link_for_user( $user_id = 0, $group_id = 0, $
 
 	if ( true === $use_global ) {
 		// Use global unsubscribe link.
-		$access_key = md5( "{$user_id}unsubscribe" . wp_salt() );
+		$access_key = bpges_get_unsubscribe_access_key( $user_id );
 
 	} else {
 		// Single group unsubscribe link.
@@ -64,7 +64,7 @@ function ass_get_group_unsubscribe_link_for_user( $user_id = 0, $group_id = 0, $
 			return false;
 		}
 
-		$access_key = md5( "{$group_id}{$user_id}unsubscribe" . wp_salt() );
+		$access_key = bpges_get_unsubscribe_access_key( $user_id, $group_id );
 
 		$args['group'] = $group_id;
 	}
@@ -72,6 +72,51 @@ function ass_get_group_unsubscribe_link_for_user( $user_id = 0, $group_id = 0, $
 	$args['access_key'] = $access_key;
 
 	return add_query_arg( $args, bp_members_get_user_url( $user_id ) );
+}
+
+/**
+ * Gets the access key used in a user's unsubscribe link.
+ *
+ * @since 4.2.5
+ *
+ * @param int $user_id  ID of the user.
+ * @param int $group_id Optional. ID of the group. If omitted, the key is for unsubscribing
+ *                      from all groups.
+ * @return string
+ */
+function bpges_get_unsubscribe_access_key( $user_id, $group_id = 0 ) {
+	return hash_hmac( 'sha256', sprintf( 'bpges_unsubscribe|user:%d|group:%d', $user_id, $group_id ), wp_salt() );
+}
+
+/**
+ * Verifies the access key from an unsubscribe link.
+ *
+ * @since 4.2.5
+ *
+ * @param mixed $access_key Access key.
+ * @param int   $user_id    ID of the user.
+ * @param int   $group_id   Optional. ID of the group. Omit when unsubscribing from all groups.
+ * @return bool
+ */
+function bpges_verify_unsubscribe_access_key( $access_key, $user_id, $group_id = 0 ) {
+	if ( ! $user_id || ! is_string( $access_key ) ) {
+		return false;
+	}
+
+	return hash_equals( bpges_get_unsubscribe_access_key( $user_id, $group_id ), $access_key );
+}
+
+/**
+ * Gets the nonce action for the unsubscribe form.
+ *
+ * @since 4.2.5
+ *
+ * @param int $user_id  ID of the user.
+ * @param int $group_id ID of the group. 0 when unsubscribing from all groups.
+ * @return string
+ */
+function bpges_unsubscribe_nonce_action( $user_id, $group_id = 0 ) {
+	return sprintf( 'bp_ges_unsubscribe_%d_%d', $user_id, $group_id );
 }
 
 /**
@@ -2555,9 +2600,15 @@ function ass_user_unsubscribe_action() {
 		return;
 	}
 
-	check_admin_referer( 'ass_unsubscribe_all' );
+	// We can't rely on access checks for the settings screen, which may not have run.
+	$user_id = bp_displayed_user_id();
+	if ( ! $user_id || ! bp_core_can_edit_settings() ) {
+		return;
+	}
 
-	ass_unsubscribe_user();
+	check_admin_referer( 'ass_unsubscribe_all_' . $user_id );
+
+	ass_unsubscribe_user( $user_id );
 
 	if ( bp_is_my_profile() ) {
 		bp_core_add_message( __( 'You have been unsubscribed from all groups notifications.', 'buddypress-group-email-subscription' ), 'success' );
@@ -2574,84 +2625,85 @@ function ass_user_unsubscribe_action() {
 }
 add_action( 'bp_actions', 'ass_user_unsubscribe_action' );
 
-// Form to confirm unsubscription from all groups
-function ass_user_unsubscribe_form() {
-	// No nonce checks are possible because the user is not logged in.
-	// The "access key" check is our authentication method.
-	// phpcs:disable WordPress.Security.NonceVerification.Recommended
-	$action = isset( $_GET['bpass-action'] ) ? $_GET['bpass-action'] : '';
+/**
+ * Processes a request made using an unsubscribe link.
+ *
+ * Users may be logged out, so the access key is our means of authentication. It
+ * must be verified before anything about the group is disclosed.
+ *
+ * @since 4.2.5
+ *
+ * @return array {
+ *     @type string               $status  'error', 'confirm', or 'success'.
+ *     @type int                  $user_id ID of the user. 0 on error.
+ *     @type BP_Groups_Group|null $group   Group, or null for all groups and on error.
+ * }
+ */
+function bpges_process_unsubscribe_request() {
+	$error = array(
+		'status'  => 'error',
+		'user_id' => 0,
+		'group'   => null,
+	);
 
-	if ( 'unsubscribe' !== $action ) {
-		return;
-	}
-
-	if ( empty( $_GET['group'] ) && 'yes' !== get_option( 'ass-global-unsubscribe-link' ) ) {
-		return;
-	}
-
+	// phpcs:disable WordPress.Security.NonceVerification
 	$user_id    = bp_displayed_user_id();
-	$access_key = isset( $_GET['access_key'] ) ? sanitize_text_field( wp_unslash( $_GET['access_key'] ) ) : '';
-	$message    = '';
+	$group_id   = isset( $_GET['group'] ) && is_scalar( $_GET['group'] ) ? absint( $_GET['group'] ) : 0;
+	$access_key = isset( $_GET['access_key'] ) && is_string( $_GET['access_key'] ) ? sanitize_text_field( wp_unslash( $_GET['access_key'] ) ) : '';
+	$is_submit  = ! empty( $_POST['submit'] );
+	// phpcs:enable WordPress.Security.NonceVerification
 
-	$is_submit = ! empty( $_POST['submit'] );
-	$group_id  = ! empty( $_POST['group_id'] ) ? (int) $_POST['group_id'] : 0;
-	// phpcs:enable WordPress.Security.NonceVerification.Recommended
+	if ( ! $group_id && 'yes' !== get_option( 'ass-global-unsubscribe-link' ) ) {
+		return $error;
+	}
 
-	/* translators: Continue to "SITE NAME or GROUP NAME" */
-	$link_label = esc_html__( 'Continue to %s', 'buddypress-group-email-subscription' );
-	$link_href  = bp_get_root_url();
-	$link_text  = get_option( 'blogname' );
+	if ( ! bpges_verify_unsubscribe_access_key( $access_key, $user_id, $group_id ) ) {
+		return $error;
+	}
 
-	// Unsubscribe time.
-	if ( isset( $_POST['submit'] ) ) {
+	$group = null;
+	if ( $group_id ) {
 		$group = groups_get_group( array( 'group_id' => $group_id ) );
-
-		if ( ! empty( $group_id ) && ! empty( $group->id ) ) {
-			// Single group.
-			check_admin_referer( 'bp_ges_unsubscribe_group_' . $group->id );
-
-			$link_href = bp_get_group_url( $group );
-			$link_text = bp_get_group_name( $group );
-
-			if ( md5( "{$group->id}{$user_id}unsubscribe" . wp_salt() ) !== $access_key ) {
-				$message = esc_html__( 'There was a problem unsubscribing you from the group.', 'buddypress-group-email-subscription' );
-
-			} else {
-				ass_unsubscribe_user( $user_id, (array) $group->id );
-
-				$message = sprintf(
-					// translators: group link.
-					__( 'Your unsubscription was successful. You will no longer receive email notifications from the group %s.', 'buddypress-group-email-subscription' ),
-					sprintf( '<a href="%1$s">%2$s</a>', esc_url( $link_href ), $link_text )
-				);
-			}
-		} elseif ( 0 === $_POST['group_id'] ) {
-			// All groups.
-			check_admin_referer( 'bp_ges_unsubscribe_group_all' );
-
-			if ( md5( $user_id . 'unsubscribe' . wp_salt() ) !== $access_key ) {
-				$message = esc_html__( 'There was a problem unsubscribing you from all of your groups.', 'buddypress-group-email-subscription' );
-
-			} else {
-				ass_unsubscribe_user( $user_id );
-
-				$message = __( 'Your unsubscription was successful. You will no longer receive email notifications from any of your groups.', 'buddypress-group-email-subscription' );
-			}
+		if ( empty( $group->id ) ) {
+			return $error;
 		}
 	}
 
-	$continue_link = sprintf(
-		'<a href="%1$s">%2$s</a>',
-		esc_url( $link_href ),
-		sprintf( $link_label, $link_text )
+	$status = 'confirm';
+	if ( $is_submit ) {
+		check_admin_referer( bpges_unsubscribe_nonce_action( $user_id, $group_id ) );
+
+		ass_unsubscribe_user( $user_id, $group ? array( $group->id ) : array() );
+
+		$status = 'success';
+	}
+
+	return array(
+		'status'  => $status,
+		'user_id' => $user_id,
+		'group'   => $group,
 	);
+}
+
+/**
+ * Renders the page shown to users who have followed an unsubscribe link.
+ *
+ * @since 4.2.5
+ *
+ * @param array $state See bpges_process_unsubscribe_request().
+ */
+function bpges_render_unsubscribe_page( $state ) {
+	$group      = $state['group'];
+	$group_id   = $group ? $group->id : 0;
+	$group_link = $group ? sprintf( '<a href="%1$s">%2$s</a>', esc_url( bp_get_group_url( $group ) ), esc_html( bp_get_group_name( $group ) ) ) : '';
+	$site_link  = sprintf( '<a href="%1$s">%2$s</a>', esc_url( bp_get_root_url() ), esc_html( get_option( 'blogname' ) ) );
 
 	?>
 <html>
 <head>
 	<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
 	<meta name = "viewport" content="width=640" />
-	<title><?php echo esc_html( bloginfo( 'name' ) ); ?> - <?php esc_html_e( 'Unsubscribe from group notifications', 'buddypress-group-email-subscription' ); ?></title>
+	<title><?php echo esc_html( get_bloginfo( 'name' ) ); ?> - <?php esc_html_e( 'Unsubscribe from group notifications', 'buddypress-group-email-subscription' ); ?></title>
 	<style type="text/css">
 		.container {
 			background-color:#fff;
@@ -2665,46 +2717,65 @@ function ass_user_unsubscribe_form() {
 </head>
 <body>
 	<div class="container">
-		<h1><?php echo esc_html( bloginfo( 'name' ) ); ?> - <?php esc_html_e( 'Unsubscribe', 'buddypress-group-email-subscription' ); ?></h1>
-		<?php if ( ! empty( $message ) ) : ?>
+		<h1><?php echo esc_html( get_bloginfo( 'name' ) ); ?> - <?php esc_html_e( 'Unsubscribe', 'buddypress-group-email-subscription' ); ?></h1>
 
-			<p><?php echo wp_kses_post( $message ); ?></p>
-			<p><?php echo wp_kses_post( $continue_link ); ?></p>
+		<?php if ( 'confirm' === $state['status'] ) : ?>
 
-		<?php elseif ( isset( $_GET['group'] ) ) : ?>
-			<?php
-			$group = groups_get_group( array( 'group_id' => $_GET['group'] ) );
-			?>
-
-			<?php /* translators: group link */ ?>
-			<p><?php printf( esc_html__( 'Do you really want to unsubscribe from all notifications for the group, %s?', 'buddypress-group-email-subscription' ), '<a href="' . esc_url( bp_get_group_url( $group ) ) . '">' . esc_html( bp_get_group_name( $group ) ) . '</a>' ); ?></p>
+			<?php if ( $group ) : ?>
+				<?php /* translators: group link */ ?>
+				<p><?php echo wp_kses_post( sprintf( __( 'Do you really want to unsubscribe from all notifications for the group, %s?', 'buddypress-group-email-subscription' ), $group_link ) ); ?></p>
+			<?php else : ?>
+				<p><?php esc_html_e( 'Do you really want to unsubscribe from all groups notifications?', 'buddypress-group-email-subscription' ); ?></p>
+			<?php endif; ?>
 
 			<form id="ass-unsubscribe-form" action="" method="POST">
-				<input type="hidden" name="group_id" value="<?php echo (int) $_GET['group']; ?>" />
-				<input type="submit" name="submit" value="<?php esc_attr_e( 'Yes, unsubscribe from this group', 'buddypress-group-email-subscription' ); ?>" />
-				<a href="<?php echo esc_attr( site_url() ); ?>"><?php esc_html_e( 'No, close', 'buddypress-group-email-subscription' ); ?></a>
-				<?php wp_nonce_field( 'bp_ges_unsubscribe_group_' . (int) $_GET['group'] ); ?>
+				<input type="submit" name="submit" value="<?php echo $group ? esc_attr__( 'Yes, unsubscribe from this group', 'buddypress-group-email-subscription' ) : esc_attr__( 'Yes, unsubscribe from all my groups', 'buddypress-group-email-subscription' ); ?>" />
+				<a href="<?php echo esc_url( site_url() ); ?>"><?php esc_html_e( 'No, close', 'buddypress-group-email-subscription' ); ?></a>
+				<?php wp_nonce_field( bpges_unsubscribe_nonce_action( $state['user_id'], $group_id ) ); ?>
 			</form>
 
 		<?php else : ?>
 
-			<p><?php esc_html_e( 'Do you really want to unsubscribe from all groups notifications?', 'buddypress-group-email-subscription' ); ?></p>
+			<?php if ( 'success' === $state['status'] && $group ) : ?>
+				<?php /* translators: group link. */ ?>
+				<p><?php echo wp_kses_post( sprintf( __( 'Your unsubscription was successful. You will no longer receive email notifications from the group %s.', 'buddypress-group-email-subscription' ), $group_link ) ); ?></p>
+			<?php elseif ( 'success' === $state['status'] ) : ?>
+				<p><?php esc_html_e( 'Your unsubscription was successful. You will no longer receive email notifications from any of your groups.', 'buddypress-group-email-subscription' ); ?></p>
+			<?php else : ?>
+				<p><?php esc_html_e( 'This unsubscribe link is invalid or has expired. Please use the link in a more recent email, or log in to change your email settings.', 'buddypress-group-email-subscription' ); ?></p>
+			<?php endif; ?>
 
-			<form id="ass-unsubscribe-form" action="" method="POST">
-				<input type="hidden" name="group_id" value="0" />
-				<input type="submit" name="submit" value="<?php esc_attr_e( 'Yes, unsubscribe from all my groups', 'buddypress-group-email-subscription' ); ?>" />
-				<a href="<?php echo esc_attr( site_url() ); ?>"><?php esc_html_e( 'No, close', 'buddypress-group-email-subscription' ); ?></a>
-				<?php wp_nonce_field( 'bp_ges_unsubscribe_group_all' ); ?>
-			</form>
+			<?php /* translators: Continue to "SITE NAME or GROUP NAME" */ ?>
+			<p><?php echo wp_kses_post( sprintf( __( 'Continue to %s', 'buddypress-group-email-subscription' ), $group ? $group_link : $site_link ) ); ?></p>
+
 		<?php endif; ?>
 	</div>
 </body>
 </html>
 
 	<?php
+}
+
+/**
+ * Handles requests made using an unsubscribe link.
+ */
+function ass_user_unsubscribe_form() {
+	// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+	if ( ! isset( $_GET['bpass-action'] ) || 'unsubscribe' !== $_GET['bpass-action'] ) {
+		return;
+	}
+
+	$state = bpges_process_unsubscribe_request();
+
+	status_header( 'error' === $state['status'] ? 403 : 200 );
+	nocache_headers();
+
+	bpges_render_unsubscribe_page( $state );
 	die;
 }
-add_action( 'bp_init', 'ass_user_unsubscribe_form' );
+
+// BP 12+ doesn't set the displayed user until 'parse_query'.
+add_action( 'template_redirect', 'ass_user_unsubscribe_form', 0 );
 
 //
 //!FRONT END ADMIN AND SETTINGS FUNCTIONS
