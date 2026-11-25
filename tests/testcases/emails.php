@@ -45,6 +45,9 @@ class BPGES_Tests_Emails extends BP_UnitTestCase {
 			'subject'   => $email->get_subject( 'replace-tokens' ),
 			'plaintext' => $email->get_content_plaintext( 'replace-tokens' ),
 			'html'      => $email->get_template( 'add-content' ),
+			'from'      => $email->get_from()->get_address(),
+			'from_name' => $email->get_from()->get_name(),
+			'reply_to'  => $email->get_reply_to()->get_address(),
 		);
 	}
 

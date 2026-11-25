@@ -2714,13 +2714,6 @@ function ass_send_welcome_email( $group_id, $user_id ) {
 		$message .= sprintf( __( 'To disable emails from all your groups at once click: %s', 'buddypress-group-email-subscription' ), $global_link );
 	}
 
-	$group_admin_ids = groups_get_group_admins( $group_id );
-	$group_admin     = bp_core_get_core_userdata( $group_admin_ids[0]->user_id );
-
-	$headers = [
-		"From: \"{$group_admin->display_name}\" <{$group_admin->user_email}>",
-	];
-
 	$group      = groups_get_group( array( 'group_id' => $group_id ) );
 	$group_name = bp_get_group_name( $group );
 	$group_link = bp_get_group_url( $group );
@@ -2750,10 +2743,6 @@ function ass_send_welcome_email( $group_id, $user_id ) {
 			],
 			'subject' => $subject,
 			'content' => $message,
-			'from'    => [
-				'name'  => $group_name,
-				'email' => $group_admin->user_email,
-			],
 		]
 	);
 }
