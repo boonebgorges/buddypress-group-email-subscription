@@ -809,6 +809,19 @@ add_filter( 'cron_schedules', 'ass_cron_add_weekly' );
 
 
 function ass_set_daily_digest_time( $hours, $minutes ) {
+	if ( ! is_numeric( $hours ) || ! is_numeric( $minutes ) ) {
+		return;
+	}
+
+	$hours   = (int) $hours;
+	$minutes = (int) $minutes;
+	if ( $hours < 0 || $hours > 23 || $minutes < 0 || $minutes > 59 ) {
+		return;
+	}
+
+	$hours   = sprintf( '%02d', $hours );
+	$minutes = sprintf( '%02d', $minutes );
+
 	$the_time = gmdate( 'Y-m-d' ) . ' ' . $hours . ':' . $minutes;
 
 	$the_timestamp = strtotime( $the_time );
@@ -856,6 +869,12 @@ function ass_set_daily_digest_time( $hours, $minutes ) {
 
 // Takes the numeral equivalent of a $day: 0 for Sunday, 1 for Monday, etc
 function ass_set_weekly_digest_time( $day ) {
+	if ( ! is_numeric( $day ) || (int) $day < 0 || (int) $day > 6 ) {
+		return;
+	}
+
+	$day = (string) (int) $day;
+
 	$next_weekly = wp_next_scheduled( 'ass_digest_event' );
 	if ( ! $next_weekly ) {
 		$next_weekly = time() + 60;
