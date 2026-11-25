@@ -165,7 +165,16 @@ function ass_admin_notice() {
 
 	check_admin_referer( 'bpges_admin_notice', 'bpges-admin-notice-nonce' );
 
-	if ( empty( $_POST['ass_admin_notice'] ) ) {
+	// Values are unslashed for sanitization, but are expected to be slashed below.
+	// phpcs:disable WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+	$_subject = isset( $_POST['ass_admin_notice_subject'] ) && is_string( $_POST['ass_admin_notice_subject'] ) ? $_POST['ass_admin_notice_subject'] : '';
+	$_subject = wp_slash( sanitize_text_field( wp_unslash( $_subject ) ) );
+
+	$notice = isset( $_POST['ass_admin_notice'] ) && is_string( $_POST['ass_admin_notice'] ) ? $_POST['ass_admin_notice'] : '';
+	$notice = wp_slash( wp_kses_post( wp_unslash( $notice ) ) );
+	// phpcs:enable WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+
+	if ( '' === trim( $notice ) ) {
 		bp_core_add_message( __( 'The email notice was not sent. Please enter email content.', 'buddypress-group-email-subscription' ), 'error' );
 	} else {
 		$group      = groups_get_current_group();
