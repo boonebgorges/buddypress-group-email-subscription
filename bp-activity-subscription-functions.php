@@ -2707,7 +2707,7 @@ function ass_send_welcome_email( $group_id, $user_id ) {
 	}
 
 	if ( 'yes' === get_option( 'ass-global-unsubscribe-link' ) ) {
-		$global_link = bp_members_get_url( $user_id ) . '?bpass-action=unsubscribe&access_key=' . md5( "{$user_id}unsubscribe" . wp_salt() );
+		$global_link = ass_get_group_unsubscribe_link_for_user( $user_id, 0, true );
 
 		$message .= "\n\n---------------------\n";
 		// translators: Global unsubscribe link.

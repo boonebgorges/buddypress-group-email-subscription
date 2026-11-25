@@ -294,4 +294,56 @@ class BPGES_Tests_Emails extends BP_UnitTestCase {
 			)
 		);
 	}
+
+	/**
+	 * @group welcome
+	 */
+	public function test_welcome_email_should_be_sent_when_global_unsubscribe_is_enabled() {
+		bp_update_option( 'ass-global-unsubscribe-link', 'yes' );
+
+		$this->send_welcome(
+			array(
+				'enabled' => 'yes',
+				'subject' => 'Hi',
+				'content' => 'Welcome',
+			)
+		);
+
+		$this->assertStringContainsString( 'Welcome', $this->email['html'] );
+	}
+
+	/**
+	 * @group welcome
+	 */
+	public function test_welcome_email_should_contain_global_unsubscribe_link_when_using_wp_mail() {
+		bp_update_option( 'ass-global-unsubscribe-link', 'yes' );
+
+		$user_id  = self::factory()->user->create();
+		$group_id = self::factory()->group->create();
+
+		groups_update_groupmeta(
+			$group_id,
+			'ass_welcome_email',
+			array(
+				'enabled' => 'yes',
+				'subject' => 'Hi',
+				'content' => 'Welcome',
+			)
+		);
+
+		$content  = '';
+		$callback = function ( $plaintext, $original ) use ( &$content ) {
+			$content = $original;
+			return $plaintext;
+		};
+
+		add_filter( 'bp_email_use_wp_mail', '__return_true' );
+		add_filter( 'bpges_wp_mail_content', $callback, 10, 2 );
+		ass_send_welcome_email( $group_id, $user_id );
+		remove_filter( 'bpges_wp_mail_content', $callback, 10 );
+		remove_filter( 'bp_email_use_wp_mail', '__return_true' );
+
+		$this->assertStringContainsString( 'Welcome', $content );
+		$this->assertStringContainsString( ass_get_group_unsubscribe_link_for_user( $user_id, 0, true ), $content );
+	}
 }
