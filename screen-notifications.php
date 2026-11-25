@@ -33,10 +33,6 @@ function ass_group_subscribe_settings() {
 
 	<input type="submit" value="<?php esc_attr_e( 'Save Settings', 'buddypress-group-email-subscription' ); ?>" id="ass-save" name="ass-save" class="button-primary">
 
-	<?php if ( 'buddypress' === ass_get_forum_type() ) : ?>
-		<p class="ass-sub-note"><?php esc_html_e( 'Note: Normally, you receive email notifications for topics you start or comment on. This can be changed at', 'buddypress-group-email-subscription' ); ?> <a href="<?php echo esc_url( $settings_link ); ?>"><?php esc_html_e( 'email notifications', 'buddypress-group-email-subscription' ); ?></a>.</p>
-	<?php endif; ?>
-
 	</form>
 	</div><!-- end ass-email-subscriptions-options-page -->
 	<?php

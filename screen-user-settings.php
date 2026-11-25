@@ -31,57 +31,6 @@ function ass_group_subscription_notification_settings() {
 		</tr>
 	</thead>
 	<tbody>
-
-	<?php
-
-	// only add the following options if BP's bundled forums are installed...
-	// @todo add back these options for bbPress if possible.
-
-	if ( 'buddypress' === $forums ) :
-		$replies_to_topic = bp_get_user_meta( bp_displayed_user_id(), 'ass_replies_to_my_topic', true );
-		if ( ! $replies_to_topic ) {
-			$replies_to_topic = 'yes';
-		}
-
-		$replies_after_me = bp_get_user_meta( bp_displayed_user_id(), 'ass_replies_after_me_topic', true );
-		if ( ! $replies_after_me ) {
-			$replies_after_me = 'yes';
-		}
-
-		?>
-
-		<tr>
-			<td></td>
-			<td><?php esc_html_e( 'A member replies in a forum topic you\'ve started', 'buddypress-group-email-subscription' ); ?></td>
-
-			<td class="yes">
-				<input type="radio" name="notifications[ass_replies_to_my_topic]" id="notification-ass-replies-to-my-topic-yes" value="yes" <?php checked( $replies_to_topic, 'yes', true ); ?>/>
-				<label class="bp-screen-reader-text" for="notification-ass-replies-to-my-topic-yes"><?php esc_html_e( 'Yes, send email', 'buddypress-group-email-subscription' ); ?></label>
-			</td>
-
-			<td class="no">
-				<input type="radio" name="notifications[ass_replies_to_my_topic]" value="no" id="notification-ass-replies-to-my-topic-no" <?php checked( $replies_to_topic, 'no', true ); ?>/>
-				<label class="bp-screen-reader-text" for="notification-ass-replies-to-my-topic-no"><?php esc_html_e( 'Yes, send email', 'buddypress-group-email-subscription' ); ?></label>
-			</td>
-		</tr>
-
-		<tr>
-			<td></td>
-			<td><?php esc_html_e( 'A member replies after you in a forum topic', 'buddypress-group-email-subscription' ); ?></td>
-
-			<td class="yes">
-				<input type="radio" name="notifications[ass_replies_after_me_topic]" id="notification-ass-replies-after-me-yes" value="yes" <?php checked( $replies_after_me, 'yes', true ); ?>/>
-				<label class="bp-screen-reader-text" for="notification-ass-replies-after-me-no"><?php esc_html_e( 'Yes, send email', 'buddypress-group-email-subscription' ); ?></label>
-			</td>
-
-			<td class="no">
-				<input type="radio" name="notifications[ass_replies_after_me_topic]" id="notification-ass-replies-after-me-no" value="no" <?php checked( $replies_after_me, 'no', true ); ?>/>
-				<label class="bp-screen-reader-text" for="notification-ass-replies-after-me-yes"><?php esc_html_e( 'No, do not send email', 'buddypress-group-email-subscription' ); ?></label>
-			</td>
-		</tr>
-
-	<?php endif; ?>
-
 		<tr>
 			<td></td>
 			<td><?php esc_html_e( 'Receive notifications of your own posts?', 'buddypress-group-email-subscription' ); ?></td>

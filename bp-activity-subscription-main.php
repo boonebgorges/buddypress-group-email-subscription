@@ -15,11 +15,6 @@ if ( defined( 'WP_NETWORK_ADMIN' ) || defined( 'WP_ADMIN' ) ) {
 	new GES_Updater();
 }
 
-// Legacy forums.
-if ( function_exists( 'bp_setup_forums' ) ) {
-	require_once __DIR__ . '/legacy-forums.php';
-}
-
 // Core.
 require_once __DIR__ . '/bp-activity-subscription-functions.php';
 require_once __DIR__ . '/bp-activity-subscription-digest.php';

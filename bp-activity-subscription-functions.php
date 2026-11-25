@@ -146,7 +146,6 @@ add_filter( 'bp_activity_content_before_save', 'ass_group_notification_activity_
 
 /**
  * Records group activity items in GES for all activity except:
- *  - group forum posts (handled in ass_group_notification_forum_posts())
  *  - created and joined group entries (irrelevant)
  *
  * You can do more fine-grained activity filtering with the
@@ -1699,7 +1698,7 @@ function ass_default_block_group_activity_types( $retval, $type, $activity ) {
 	switch ( $type ) {
 		/** ACTIVITY TYPES TO BLOCK **************************************/
 
-		// we handle these in ass_group_notification_forum_posts()
+		// Legacy forums are not supported.
 		case 'new_forum_topic' :
 		case 'new_forum_post' :
 		case 'joined_group' : // @todo In the future, it might be nice for admins to get this.
@@ -2910,10 +2909,10 @@ add_action( 'groups_membership_accepted', 'ass_send_welcome_email_on_accept_invi
 /**
  * Determine what type of forums are running on this BP install.
  *
- * Returns either 'bbpress' or 'buddypress' on success.
- * Boolean false if neither forums are enabled.
+ * Returns 'bbpress' if bbPress group forums are enabled, otherwise false.
  *
  * @since 3.4
+ * @since 4.2.5 No longer supports the legacy forums bundled with old versions of BuddyPress.
  *
  * @return mixed String of forum type on success; boolean false if forums aren't installed.
  */
@@ -2923,27 +2922,11 @@ function ass_get_forum_type() {
 		return false;
 	}
 
-	$type = false;
-
-	if ( class_exists( 'bbpress' ) && function_exists( 'bbp_is_group_forums_active' ) ) {
-		// check if bbP is installed
-		// check if bbP group forum support is active
-		if ( ! bbp_is_group_forums_active() ) {
-			return false;
-		}
-
-		$type = 'bbpress';
-
-	} else {
-		// check for BP's bundled legacy forums.
-		if ( ! bp_is_active( 'forums' ) ) {
-			return false;
-		}
-
-		$type = 'buddypress';
+	if ( class_exists( 'bbpress' ) && function_exists( 'bbp_is_group_forums_active' ) && bbp_is_group_forums_active() ) {
+		return 'bbpress';
 	}
 
-	return $type;
+	return false;
 }
 
 /**

@@ -235,12 +235,6 @@ function bpges_generate_digest( $user_id, $type, $group_activity_ids, $is_previe
 	$message .= $activity_message;
 	$body    .= $activity_message;
 
-	// user is subscribed to "New Topics"
-	// add follow help text only if bundled forums are enabled
-	if ( 'sum' === $type && class_exists( 'BP_Forums_Component' ) ) {
-		$message .= apply_filters( 'ass_summary_follow_topic', "<div {$ass_email_css['follow_topic']}>" . wp_kses_post( "How to follow a topic: to get email updates for a specific topic, click the topic title - then on the webpage click the <i>Follow this topic</i> button. (If you don't see the button you need to login first.)", 'buddypress-group-email-subscription' ) . "</div>\n", $ass_email_css['follow_topic'] );
-	}
-
 	$message .= $footer;
 
 	// translators: link to user's My Groups panel.
