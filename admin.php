@@ -435,30 +435,47 @@ function ass_update_dashboard_settings() {
 		return;
 	}
 
+	// Values are validated by the functions they're passed to.
+	// phpcs:disable WordPress.Security.ValidatedSanitizedInput
+
 	/* The daily digest time has been changed */
-	if ( $_POST['ass_digest_time'] ) {
-		ass_set_daily_digest_time( $_POST['ass_digest_time']['hours'], $_POST['ass_digest_time']['minutes'] );
+	if ( isset( $_POST['ass_digest_time']['hours'], $_POST['ass_digest_time']['minutes'] ) && is_array( $_POST['ass_digest_time'] ) ) {
+		ass_set_daily_digest_time( wp_unslash( $_POST['ass_digest_time']['hours'] ), wp_unslash( $_POST['ass_digest_time']['minutes'] ) );
 	}
 
 	/* The weekly digest day has been changed */
-	if ( $_POST['ass_weekly_digest'] ) {
-		ass_set_weekly_digest_time( $_POST['ass_weekly_digest'] );
+	if ( isset( $_POST['ass_weekly_digest'] ) ) {
+		ass_set_weekly_digest_time( wp_unslash( $_POST['ass_weekly_digest'] ) );
 	}
 
-	if ( bp_get_option( 'ass-global-unsubscribe-link' ) !== $_POST['ass-global-unsubscribe-link'] ) {
-		bp_update_option( 'ass-global-unsubscribe-link', $_POST['ass-global-unsubscribe-link'] );
+	// phpcs:enable WordPress.Security.ValidatedSanitizedInput
+
+	$allowed_values = array(
+		'ass-global-unsubscribe-link' => array( 'yes', '' ),
+		'ass-admin-can-edit-email'    => array( 'yes', 'no' ),
+		'ass-admin-can-send-email'    => array( 'yes', 'no' ),
+	);
+
+	foreach ( $allowed_values as $option => $allowed ) {
+		if ( ! isset( $_POST[ $option ] ) || ! is_string( $_POST[ $option ] ) ) {
+			continue;
+		}
+
+		$value = sanitize_text_field( wp_unslash( $_POST[ $option ] ) );
+		if ( in_array( $value, $allowed, true ) ) {
+			bp_update_option( $option, $value );
+		}
 	}
 
-	if ( bp_get_option( 'ass-admin-can-edit-email' ) !== $_POST['ass-admin-can-edit-email'] ) {
-		bp_update_option( 'ass-admin-can-edit-email', $_POST['ass-admin-can-edit-email'] );
-	}
+	if ( isset( $_POST['ass_registered_req'] ) && is_string( $_POST['ass_registered_req'] ) ) {
+		$registered_req = sanitize_text_field( wp_unslash( $_POST['ass_registered_req'] ) );
 
-	if ( bp_get_option( 'ass-admin-can-send-email' ) !== $_POST['ass-admin-can-send-email'] ) {
-		bp_update_option( 'ass-admin-can-send-email', $_POST['ass-admin-can-send-email'] );
-	}
-
-	if ( bp_get_option( 'ass_registered_req' ) !== $_POST['ass_registered_req'] ) {
-		bp_update_option( 'ass_registered_req', $_POST['ass_registered_req'] );
+		// An empty value disables the requirement.
+		if ( '' === $registered_req ) {
+			bp_update_option( 'ass_registered_req', '' );
+		} elseif ( is_numeric( $registered_req ) ) {
+			bp_update_option( 'ass_registered_req', absint( $registered_req ) );
+		}
 	}
 
 	if ( ! empty( $_POST['global-default-subscription'] ) ) {

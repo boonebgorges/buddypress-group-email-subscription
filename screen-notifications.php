@@ -55,9 +55,10 @@ function ass_update_group_subscribe_settings() {
 
 		$user_id  = bp_loggedin_user_id();
 		$group_id = isset( $_POST['ass_group_id'] ) ? (int) $_POST['ass_group_id'] : 0;
+		$levels   = bpges_subscription_levels();
 		$action   = isset( $_POST['ass_group_subscribe'] ) ? sanitize_text_field( wp_unslash( $_POST['ass_group_subscribe'] ) ) : '';
 
-		if ( ! $group_id || ! $action ) {
+		if ( ! $group_id || ! isset( $levels[ $action ] ) ) {
 			return;
 		}
 
