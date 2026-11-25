@@ -188,11 +188,10 @@ function ass_admin_notice() {
 
 		$blogname = '[' . get_blog_option( BP_ROOT_BLOG, 'blogname' ) . ']';
 
-		$_subject = $_POST['ass_admin_notice_subject'];
-		$subject  = $_subject . __( ' - sent from the group ', 'buddypress-group-email-subscription' ) . $group_name . ' ' . $blogname;
-		$subject  = apply_filters( 'ass_admin_notice_subject', $subject, $_POST['ass_admin_notice_subject'], $group_name, $blogname );
-		$subject  = ass_clean_subject( $subject, false );
-		$notice   = apply_filters( 'ass_admin_notice_message', $_POST['ass_admin_notice'] );
+		$subject = $_subject . __( ' - sent from the group ', 'buddypress-group-email-subscription' ) . $group_name . ' ' . $blogname;
+		$subject = apply_filters( 'ass_admin_notice_subject', $subject, $_subject, $group_name, $blogname );
+		$subject = ass_clean_subject( $subject, false );
+		$notice  = apply_filters( 'ass_admin_notice_message', $notice );
 
 		$message = sprintf(
 			// translators: 1. Group name; 2. Message content; 3. Group link.
@@ -224,9 +223,6 @@ To view this group log in and follow the link below:
 
 		$user_ids = BP_Groups_Member::get_group_member_ids( $group_id );
 
-		add_filter( 'bp_ass_send_activity_notification_for_user', '__return_true' );
-		add_filter( 'bp_ges_add_to_digest_queue_for_user', '__return_false' );
-
 		// Fake it.
 		$_a          = new stdClass();
 		$_a->item_id = $group_id;
@@ -247,9 +243,6 @@ To view this group log in and follow the link below:
 			)
 		);
 		add_action( 'bp_activity_after_save', 'ass_group_notification_activity', 50 );
-
-		remove_filter( 'bp_ass_send_activity_notification_for_user', '__return_true' );
-		remove_filter( 'bp_ges_remove_to_digest_queue_for_user', '__return_false' );
 
 		if ( ! $activity_id ) {
 			return;
