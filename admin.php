@@ -606,22 +606,19 @@ function ass_bp_email_admin_notice() {
 	);
 	echo '</div>';
 
-	// Inline JS.
-	$inline_js = <<<EOD
-
-jQuery( function( $ ) {
-	$( '#bp-email-typechecklist input:checked' ).each( function() {
-		// If current email is used by GES, show our notice.
-		if ( $(this).val().lastIndexOf( 'bp-ges-', 0 ) === 0 ) {
-			$( '#bp-ges-notice' ).show();
-			return false;
-		}
+	?>
+	<script type="text/javascript">
+	jQuery( function( $ ) {
+		$( '#bp-email-typechecklist input:checked' ).each( function() {
+			// If current email is used by GES, show our notice.
+			if ( $(this).val().lastIndexOf( 'bp-ges-', 0 ) === 0 ) {
+				$( '#bp-ges-notice' ).show();
+				return false;
+			}
+		} );
 	} );
-} );
-
-EOD;
-
-	echo '<script type="text/javascript">' . esc_js( $inline_js ) . '</script>';
+	</script>
+	<?php
 }
 add_action( 'admin_head-post.php', 'ass_bp_email_admin_notice' );
 
