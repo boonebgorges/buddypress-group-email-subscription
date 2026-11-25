@@ -108,15 +108,13 @@ add_filter( 'bp_activity_content_before_save', 'ass_group_notification_activity_
  * 'ass_block_group_activity_types' filter.
  */
 function ass_group_notification_activity( BP_Activity_Activity $activity ) {
-	$is_group_activity_item = buddypress()->groups->id === $activity->component;
-
-	// Special handling for 'activity_comment' items.
-	if ( ! $is_group_activity_item && 'activity_comment' === $activity->type ) {
-		$root_activity          = new BP_Activity_Activity( $activity->item_id );
-		$is_group_activity_item = buddypress()->groups->id === $root_activity->component;
+	// The group for an activity comment is determined by the root activity item.
+	$group_activity = $activity;
+	if ( 'activity_comment' === $activity->type ) {
+		$group_activity = new BP_Activity_Activity( $activity->item_id );
 	}
 
-	if ( ! $is_group_activity_item ) {
+	if ( buddypress()->groups->id !== $group_activity->component ) {
 		return;
 	}
 
@@ -135,12 +133,7 @@ function ass_group_notification_activity( BP_Activity_Activity $activity ) {
 		return;
 	}
 
-	// activity_comment must have its group ID inferred.
-	// @todo This can be made less terrible.
-	$group_id = $activity->item_id;
-	if ( 'activity_comment' === $activity->type ) {
-		$group_id = bp_get_current_group_id();
-	}
+	$group_id = (int) $group_activity->item_id;
 
 	// No group, nothing to do.
 	$group = groups_get_group( array( 'group_id' => $group_id ) );
@@ -2411,6 +2404,19 @@ function ass_registered_long_enough( $activity_user_id ) {
 }
 
 /**
+ * Gets the nonce action for changing a group member's email subscription.
+ *
+ * @since 4.2.5
+ *
+ * @param int $user_id  ID of the group member.
+ * @param int $group_id ID of the group.
+ * @return string
+ */
+function bpges_member_email_status_nonce_action( $user_id, $group_id ) {
+	return sprintf( 'ass_member_email_status_%d_%d', $group_id, $user_id );
+}
+
+/**
  * Allow group admins and mods to manage each group member's email
  * subscription settings.
  *
@@ -2469,7 +2475,7 @@ function ass_manage_members_email_status( $user_id = '', $group = '' ) {
 		);
 
 		$url = bp_get_group_manage_url( $group->id, bp_groups_get_path_chunks( $link_url_parts, 'manage' ) );
-		echo '<a href="' . esc_url( wp_nonce_url( $url, 'ass_member_email_status' ) ) . '">' . esc_html( $level_data['label_short'] ) . '</a>';
+		echo '<a href="' . esc_url( wp_nonce_url( $url, bpges_member_email_status_nonce_action( $user_id, $group->id ) ) ) . '">' . esc_html( $level_data['label_short'] ) . '</a>';
 
 		++$level_i;
 		if ( $level_i < $level_count ) {

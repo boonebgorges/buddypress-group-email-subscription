@@ -31,14 +31,21 @@ function ass_manage_members_email_update() {
 
 		if ( bp_is_action_variable( 'email', 1 ) && ( bp_is_action_variable( 'no', 2 ) || bp_is_action_variable( 'sum', 2 ) || bp_is_action_variable( 'dig', 2 ) || bp_is_action_variable( 'sub', 2 ) || bp_is_action_variable( 'supersub', 2 ) ) && isset( $bp->action_variables[3] ) && is_numeric( $bp->action_variables[3] ) ) {
 
-			$user_id = $bp->action_variables[3];
-			$action  = $bp->action_variables[2];
+			$user_id  = (int) $bp->action_variables[3];
+			$action   = $bp->action_variables[2];
+			$group_id = bp_get_current_group_id();
 
 			/* Check the nonce first. */
-			check_admin_referer( 'ass_member_email_status' );
+			check_admin_referer( bpges_member_email_status_nonce_action( $user_id, $group_id ) );
 
-			ass_group_subscription( $action, $user_id, bp_get_current_group_id() );
-			bp_core_add_message( __( 'User email status changed successfully', 'buddypress-group-email-subscription' ) );
+			if ( 'no' === bp_get_option( 'ass-admin-can-edit-email' ) ) {
+				bp_core_add_message( __( 'You are not allowed to change the email status of group members.', 'buddypress-group-email-subscription' ), 'error' );
+			} elseif ( ! groups_is_user_member( $user_id, $group_id ) ) {
+				bp_core_add_message( __( 'The email status could not be changed, because the user is not a member of the group.', 'buddypress-group-email-subscription' ), 'error' );
+			} else {
+				ass_group_subscription( $action, $user_id, $group_id );
+				bp_core_add_message( __( 'User email status changed successfully', 'buddypress-group-email-subscription' ) );
+			}
 
 			$redirect_url = bp_get_group_manage_url(
 				bp_get_current_group_id(),
