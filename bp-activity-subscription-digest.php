@@ -60,7 +60,19 @@ function bpges_process_digest_for_user( $user_id, $type, $timestamp, $is_preview
 
 	// Sort by group.
 	$sorted_by_group = array();
+	$can_receive     = array();
+	$discarded_ids   = array();
 	foreach ( $items as $item ) {
+		if ( ! isset( $can_receive[ $item->group_id ] ) ) {
+			$can_receive[ $item->group_id ] = bpges_user_can_receive_group_email( $user_id, $item->group_id );
+		}
+
+		// Membership may have changed since the item was queued.
+		if ( ! $can_receive[ $item->group_id ] ) {
+			$discarded_ids[] = $item->id;
+			continue;
+		}
+
 		if ( ! isset( $sorted_by_group[ $item->group_id ] ) ) {
 			$sorted_by_group[ $item->group_id ] = array();
 		}
@@ -77,7 +89,7 @@ function bpges_process_digest_for_user( $user_id, $type, $timestamp, $is_preview
 
 	if ( ! $is_preview ) {
 		// Collate queued-item IDs for bulk deletion.
-		$to_delete_ids = array();
+		$to_delete_ids = $discarded_ids;
 		foreach ( $items as $item ) {
 			$group_id    = $item->group_id;
 			$activity_id = $item->activity_id;

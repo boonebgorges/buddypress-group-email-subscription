@@ -228,6 +228,11 @@ class BPGES_Tests_Digests extends BP_UnitTestCase {
 			'action'    => 'Foo posted an activity update in the group Bar',
 		) );
 
+		// Only members receive digests.
+		foreach ( array( $g1, $g2, $g3 ) as $group_id ) {
+			groups_join_group( $group_id, $u2 );
+		}
+
 		ass_digest_record_activity( $a1, $u2, $g1, 'dig' );
 		ass_digest_record_activity( $a2, $u2, $g1, 'dig' );
 		ass_digest_record_activity( $a3, $u2, $g2, 'dig' );

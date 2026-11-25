@@ -160,8 +160,13 @@ function ass_group_notification_activity( BP_Activity_Activity $activity ) {
 	$to_queue         = array();
 	$has_immediate    = false;
 	$subscribed_users = ass_get_subscriptions_for_group( $group_id );
+	$member_ids       = array_flip( BP_Groups_Member::get_group_member_ids( $group_id ) );
 
 	foreach ( $subscribed_users as $user_id => $subscription_type ) {
+		if ( ! bpges_user_can_receive_group_email( $user_id, $group_id, isset( $member_ids[ $user_id ] ) ) ) {
+			continue;
+		}
+
 		$self_notify = false;
 
 		// Does the author want updates of their own forum posts?
@@ -416,8 +421,7 @@ To view or reply, log in and go to:
 	foreach ( (array) $subscribed_users as $user_id => $group_status ) {
 		$self_notify = false;
 
-		// If user is banned from group, do not send mail.
-		if ( groups_is_user_banned( $user_id, $group->id ) ) {
+		if ( ! bpges_user_can_receive_group_email( $user_id, $group->id ) ) {
 			continue;
 		}
 
@@ -638,6 +642,11 @@ function bpges_generate_notification( BPGES_Queued_Item $queued_item ) {
 	$user_id     = $queued_item->user_id;
 	$group_id    = $queued_item->group_id;
 
+	// Membership may have changed since the item was queued.
+	if ( ! bpges_user_can_receive_group_email( $user_id, $group_id ) ) {
+		return;
+	}
+
 	// Fetch group subscription.
 	$sub = new BPGES_Subscription_Query(
 		[
@@ -651,7 +660,7 @@ function bpges_generate_notification( BPGES_Queued_Item $queued_item ) {
 	$sub = end( $sub );
 
 	// Set group status to subscription type.
-	$group_status = $sub->type;
+	$group_status = $sub ? $sub->type : '';
 
 	$activity = new BP_Activity_Activity( $activity_id );
 	$group    = groups_get_group(
@@ -1824,6 +1833,38 @@ function ass_get_subscriptions_for_group( $group_id ) {
 	return apply_filters( 'bp_ges_group_user_subscriptions', $group_user_subscriptions, $group_id );
 }
 
+/**
+ * Determines whether a user is permitted to receive email about a group's activity.
+ *
+ * By default, only current members may receive email. A subscription may outlive
+ * membership, so it isn't sufficient.
+ *
+ * @since 4.2.5
+ *
+ * @param int       $user_id   ID of the user.
+ * @param int       $group_id  ID of the group.
+ * @param bool|null $is_member Optional. Whether the user is a member of the group, if already known.
+ * @return bool
+ */
+function bpges_user_can_receive_group_email( $user_id, $group_id, $is_member = null ) {
+	if ( null === $is_member ) {
+		$is_member = (bool) groups_is_user_member( $user_id, $group_id );
+	}
+
+	/**
+	 * Filters whether a user is permitted to receive email about a group's activity.
+	 *
+	 * Take care when overriding, as this may disclose the content of private groups.
+	 *
+	 * @since 4.2.5
+	 *
+	 * @param bool $can_receive Defaults to true for confirmed, unbanned members of the group.
+	 * @param int  $user_id     ID of the user.
+	 * @param int  $group_id    ID of the group.
+	 */
+	return (bool) apply_filters( 'bpges_user_can_receive_group_email', $is_member, (int) $user_id, (int) $group_id );
+}
+
 // returns the subscription status of a user in a group
 function ass_get_group_subscription_status( $user_id, $group_id ) {
 	global $bp;
@@ -1957,13 +1998,23 @@ function ass_group_ajax_callback() {
 
 	check_ajax_referer( "bpges-sub-{$group_id}" );
 
-	$action  = sanitize_text_field( wp_unslash( $_POST['a'] ) );
+	$action  = isset( $_POST['a'] ) ? sanitize_text_field( wp_unslash( $_POST['a'] ) ) : '';
 	$user_id = bp_loggedin_user_id();
+
+	$levels = bpges_subscription_levels();
+	if ( ! isset( $levels[ $action ] ) ) {
+		wp_die( -1, 400 );
+	}
+
+	// A nonce may outlive the user's membership in the group.
+	if ( ! groups_is_user_member( $user_id, $group_id ) ) {
+		wp_die( -1, 403 );
+	}
 
 	ass_group_subscription( $action, $user_id, $group_id );
 
 	echo esc_html( $action );
-	exit();
+	wp_die();
 }
 add_action( 'wp_ajax_ass_group_ajax', 'ass_group_ajax_callback' );
 
