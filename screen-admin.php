@@ -273,7 +273,10 @@ function ass_save_welcome_email() {
 
 		check_admin_referer( 'ass_email_options' );
 
-		$values = stripslashes_deep( $_POST['ass_welcome_email'] );
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		$values = isset( $_POST['ass_welcome_email'] ) ? wp_unslash( $_POST['ass_welcome_email'] ) : array();
+		$values = bpges_sanitize_welcome_email( $values );
+
 		groups_update_groupmeta( bp_get_current_group_id(), 'ass_welcome_email', $values );
 
 		bp_core_add_message( __( 'The welcome email option has been saved.', 'buddypress-group-email-subscription' ) );

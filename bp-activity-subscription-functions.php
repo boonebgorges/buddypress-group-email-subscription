@@ -2637,6 +2637,37 @@ add_action( 'bp_init', 'ass_user_unsubscribe_form' );
 //
 
 /**
+ * Sanitizes a group's welcome email settings.
+ *
+ * @since 4.2.5
+ *
+ * @param mixed $welcome_email Unslashed settings.
+ * @return array {
+ *     @type string $enabled 'yes' if the welcome email is enabled. Otherwise not set.
+ *     @type string $subject Subject.
+ *     @type string $content Content. May contain HTML.
+ * }
+ */
+function bpges_sanitize_welcome_email( $welcome_email ) {
+	$values = array();
+
+	if ( is_array( $welcome_email ) && isset( $welcome_email['enabled'] ) && 'yes' === $welcome_email['enabled'] ) {
+		$values['enabled'] = 'yes';
+	}
+
+	foreach ( array( 'subject', 'content' ) as $key ) {
+		$value = '';
+		if ( is_array( $welcome_email ) && isset( $welcome_email[ $key ] ) && is_string( $welcome_email[ $key ] ) ) {
+			$value = $welcome_email[ $key ];
+		}
+
+		$values[ $key ] = 'subject' === $key ? sanitize_text_field( $value ) : wp_kses_post( $value );
+	}
+
+	return $values;
+}
+
+/**
  * Send welcome email to new group members
  *
  * @uses apply_filters() Filter 'ass_welcome_email' to change the content/subject of the email
@@ -2669,7 +2700,7 @@ function ass_send_welcome_email( $group_id, $user_id ) {
 	}
 
 	$subject = ass_clean_subject( $welcome_email['subject'], false );
-	$message = ass_clean_content( $welcome_email['content'] );
+	$message = bpges_clean_content_for_email( $welcome_email['content'] );
 
 	if ( ! $user->user_email || 'yes' !== $welcome_email_enabled || empty( $message ) ) {
 		return;
@@ -2711,7 +2742,7 @@ function ass_send_welcome_email( $group_id, $user_id ) {
 				'group.id'               => $group_id,
 				'recipient.id'           => $user->ID,
 				'subscription_type'      => 'sub',
-				'usermessage'            => stripslashes( $welcome_email['content'] ),
+				'usermessage'            => wp_kses_post( stripslashes( $welcome_email['content'] ) ),
 				'ges.subject'            => stripslashes( strip_tags( $welcome_email['subject'] ) ),
 				'ges.settings-link'      => ass_get_login_redirect_url( $group_settings_link, 'welcome' ),
 				'ges.unsubscribe'        => ass_get_group_unsubscribe_link_for_user( $user->ID, $group_id ),

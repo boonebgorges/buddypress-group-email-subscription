@@ -184,4 +184,111 @@ class BPGES_Tests_Emails extends BP_UnitTestCase {
 		$this->send_immediate( 'Hello' );
 		$this->assertSame( 'Q&A', ass_clean_content( 'Q&amp;A' ) );
 	}
+
+	/**
+	 * Sends a group's welcome email.
+	 */
+	protected function send_welcome( $welcome_email ) {
+		$admin_id = self::factory()->user->create( array( 'user_email' => 'groupadmin@example.org' ) );
+		$user_id  = self::factory()->user->create();
+		$group_id = self::factory()->group->create(
+			array(
+				'creator_id' => $admin_id,
+				'name'       => 'Welcoming Group',
+			)
+		);
+
+		groups_update_groupmeta( $group_id, 'ass_welcome_email', $welcome_email );
+		ass_send_welcome_email( $group_id, $user_id );
+		$this->assertNotEmpty( $this->email );
+	}
+
+	/**
+	 * @group welcome
+	 */
+	public function test_welcome_email_should_be_sanitized_when_sent() {
+		// Simulates content saved before sanitization was introduced.
+		$this->send_welcome(
+			array(
+				'enabled' => 'yes',
+				'subject' => 'Hi <script>alert(1)</script>',
+				'content' => 'START <a href="https://example.com">link</a><script>evil()</script><form action="//example.com"><input name="x"></form> {{recipient.email}} END',
+			)
+		);
+
+		preg_match( '/START.*?END/s', $this->email['html'], $html );
+		$this->assertNotEmpty( $html );
+		$this->assertStringContainsString( 'href="https://example.com"', $html[0] );
+		$this->assertStringNotContainsString( '<script', $html[0] );
+		$this->assertStringNotContainsString( '<form', $html[0] );
+		$this->assertStringNotContainsString( '<input', $html[0] );
+		$this->assertStringNotContainsString( '@example.org', $html[0] );
+		$this->assertStringNotContainsString( '<script', $this->email['subject'] );
+	}
+
+	/**
+	 * @group welcome
+	 */
+	public function test_welcome_email_should_not_disclose_group_admin_address() {
+		$default = new BP_Email( 'bp-ges-welcome' );
+
+		$this->send_welcome(
+			array(
+				'enabled' => 'yes',
+				'subject' => 'Hi',
+				'content' => 'Welcome',
+			)
+		);
+
+		$this->assertSame( $default->get_from()->get_address(), $this->email['from'] );
+		$this->assertSame( $default->get_from()->get_name(), $this->email['from_name'] );
+		$this->assertSame( $default->get_reply_to()->get_address(), $this->email['reply_to'] );
+		$this->assertStringNotContainsString( 'groupadmin@example.org', implode( ' ', $this->email ) );
+	}
+
+	/**
+	 * @group welcome
+	 */
+	public function test_welcome_email_should_be_sanitized_when_saved() {
+		$found = bpges_sanitize_welcome_email(
+			array(
+				'enabled' => 'yes',
+				'subject' => 'Hi <b>you</b> & "me"',
+				'content' => "Line one\n\n<a href=\"https://example.com\">link</a><script>evil()</script>",
+				'other'   => 'foo',
+			)
+		);
+
+		$this->assertSame(
+			array(
+				'enabled' => 'yes',
+				'subject' => 'Hi you & "me"',
+				'content' => "Line one\n\n<a href=\"https://example.com\">link</a>evil()",
+			),
+			$found
+		);
+	}
+
+	/**
+	 * @group welcome
+	 */
+	public function test_welcome_email_sanitization_should_handle_unexpected_types() {
+		$empty = array(
+			'subject' => '',
+			'content' => '',
+		);
+
+		$this->assertSame( $empty, bpges_sanitize_welcome_email( 'foo' ) );
+		$this->assertSame( $empty, bpges_sanitize_welcome_email( array() ) );
+		$this->assertSame(
+			$empty,
+			bpges_sanitize_welcome_email(
+				array(
+					'enabled' => array( 'yes' ),
+					'subject' => array( 'foo' ),
+					'content' => array( 'foo' ),
+				)
+			)
+		);
+	}
 }
