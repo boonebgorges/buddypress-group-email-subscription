@@ -460,4 +460,154 @@ class BPGES_Tests_Recipients extends BP_UnitTestCase {
 		$this->assertNotEmpty( $matches );
 		$this->assertNotFalse( wp_verify_nonce( $matches[1], bpges_member_email_status_nonce_action( $this->user_id, $this->group_id ) ) );
 	}
+
+	protected function create_spam_activity() {
+		add_filter( 'bp_activity_is_spam_before_save', array( $this, 'return_one' ) );
+		$activity_id = $this->create_activity();
+		remove_filter( 'bp_activity_is_spam_before_save', array( $this, 'return_one' ) );
+
+		$activity = new BP_Activity_Activity( $activity_id );
+		$this->assertSame( 1, (int) $activity->is_spam );
+
+		return $activity_id;
+	}
+
+	public function return_one() {
+		return 1;
+	}
+
+	public function test_spam_should_not_be_queued() {
+		groups_join_group( $this->group_id, $this->user_id );
+
+		ass_group_subscription( 'supersub', $this->user_id, $this->group_id );
+		$this->assertCount( 0, $this->get_queued( $this->create_spam_activity() ) );
+
+		ass_group_subscription( 'dig', $this->user_id, $this->group_id );
+		$this->assertCount( 0, $this->get_queued( $this->create_spam_activity() ) );
+	}
+
+	public function test_immediate_should_not_be_sent_for_activity_marked_as_spam_after_queueing() {
+		groups_join_group( $this->group_id, $this->user_id );
+		ass_group_subscription( 'supersub', $this->user_id, $this->group_id );
+		$item = $this->queue( 'immediate' );
+
+		$activity = new BP_Activity_Activity( $item->activity_id );
+		bp_activity_mark_as_spam( $activity );
+		$activity->save();
+
+		bpges_generate_notification( $item );
+		$this->assertSame( array(), $this->sent_to );
+	}
+
+	public function test_digest_should_not_include_activity_marked_as_spam_after_queueing() {
+		groups_join_group( $this->group_id, $this->user_id );
+		ass_group_subscription( 'dig', $this->user_id, $this->group_id );
+		$item = $this->queue( 'dig' );
+
+		$activity = new BP_Activity_Activity( $item->activity_id );
+		bp_activity_mark_as_spam( $activity );
+		$activity->save();
+
+		$this->process_digest();
+		$this->assertSame( array(), $this->sent_to );
+	}
+
+	public function test_immediate_should_not_be_sent_for_deleted_activity() {
+		groups_join_group( $this->group_id, $this->user_id );
+		ass_group_subscription( 'supersub', $this->user_id, $this->group_id );
+		$item = $this->queue( 'immediate' );
+
+		bp_activity_delete( array( 'id' => $item->activity_id ) );
+
+		bpges_generate_notification( $item );
+		$this->assertSame( array(), $this->sent_to );
+	}
+
+	public function test_comment_should_not_be_queued_again_when_saved() {
+		$created = $this->create_comment();
+		$items   = $this->get_queued( $created['comment_id'] );
+		$this->assertCount( 1, $items );
+		reset( $items )->delete();
+
+		$comment = new BP_Activity_Activity( $created['comment_id'] );
+		bp_activity_mark_as_spam( $comment );
+		$comment->save();
+		bp_activity_mark_as_ham( $comment );
+		$comment->save();
+
+		$this->assertCount( 0, $this->get_queued( $created['comment_id'] ) );
+	}
+
+	public function test_comment_author_should_not_be_immediately_notified() {
+		ass_group_subscription( 'supersub', $this->author_id, $this->group_id );
+		groups_join_group( $this->group_id, $this->user_id );
+		ass_group_subscription( 'supersub', $this->user_id, $this->group_id );
+
+		$other_id = self::factory()->user->create();
+		groups_join_group( $this->group_id, $other_id );
+		ass_group_subscription( 'supersub', $other_id, $this->group_id );
+
+		$root_id    = $this->create_activity();
+		$comment_id = bp_activity_new_comment(
+			array(
+				'activity_id' => $root_id,
+				'content'     => 'A comment',
+				'user_id'     => $this->user_id,
+			)
+		);
+
+		$query = new BPGES_Queued_Item_Query( array( 'activity_id' => $comment_id ) );
+		$users = array_map( 'intval', wp_list_pluck( $query->get_results(), 'user_id' ) );
+		$this->assertContains( $other_id, $users );
+		$this->assertNotContains( $this->user_id, $users );
+	}
+
+	public function test_activity_update_author_should_not_be_immediately_notified() {
+		ass_group_subscription( 'supersub', $this->author_id, $this->group_id );
+		$activity_id = $this->create_activity();
+
+		$query = new BPGES_Queued_Item_Query( array( 'activity_id' => $activity_id ) );
+		$this->assertCount( 0, $query->get_results() );
+	}
+
+	public function test_minimum_account_age_should_be_enforced() {
+		$day = DAY_IN_SECONDS;
+		$new = self::factory()->user->create( array( 'user_registered' => gmdate( 'Y-m-d H:i:s', time() - 29 * $day ) ) );
+		$old = self::factory()->user->create( array( 'user_registered' => gmdate( 'Y-m-d H:i:s', time() - 31 * $day ) ) );
+
+		bp_update_option( 'ass_registered_req', '30' );
+		$this->assertFalse( ass_registered_long_enough( $new ) );
+		$this->assertTrue( ass_registered_long_enough( $old ) );
+
+		foreach ( array( '', '0', 'n/a' ) as $value ) {
+			bp_update_option( 'ass_registered_req', $value );
+			$this->assertTrue( ass_registered_long_enough( $new ) );
+		}
+
+		bp_delete_option( 'ass_registered_req' );
+		$this->assertTrue( ass_registered_long_enough( $new ) );
+	}
+
+	public function test_minimum_account_age_should_not_depend_on_site_timezone() {
+		$user = self::factory()->user->create( array( 'user_registered' => gmdate( 'Y-m-d H:i:s', time() - DAY_IN_SECONDS + HOUR_IN_SECONDS ) ) );
+		bp_update_option( 'ass_registered_req', '1' );
+		update_option( 'gmt_offset', 10 );
+
+		$result = ass_registered_long_enough( $user );
+
+		update_option( 'gmt_offset', 0 );
+		bp_delete_option( 'ass_registered_req' );
+		$this->assertFalse( $result );
+	}
+
+	public function test_activity_by_new_account_should_not_be_queued() {
+		groups_join_group( $this->group_id, $this->user_id );
+		ass_group_subscription( 'supersub', $this->user_id, $this->group_id );
+
+		bp_update_option( 'ass_registered_req', '30' );
+		$queued = $this->get_queued( $this->create_activity() );
+		bp_delete_option( 'ass_registered_req' );
+
+		$this->assertCount( 0, $queued );
+	}
 }
