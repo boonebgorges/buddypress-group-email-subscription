@@ -2585,8 +2585,9 @@ function ass_unsubscribe_user( $user_id = 0, $groups = array() ) {
 	}
 
 	if ( empty( $groups ) ) {
-		$groups = groups_get_user_groups( $user_id );
-		$groups = $groups['groups'];
+		// groups_get_user_groups() may exclude hidden groups, depending on the current user.
+		$query  = new BPGES_Subscription_Query( array( 'user_id' => $user_id ) );
+		$groups = wp_list_pluck( $query->get_results(), 'group_id' );
 	}
 
 	foreach ( $groups as $group_id ) {
