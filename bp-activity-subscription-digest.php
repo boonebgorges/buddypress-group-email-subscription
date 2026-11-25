@@ -188,7 +188,7 @@ function bpges_generate_digest( $user_id, $type, $group_activity_ids, $is_previe
 		$activity_ids_raw = $activity_ids;
 		$activity_ids     = [];
 		foreach ( $activity_ids_raw as $activity_id_raw ) {
-			if ( bp_ges_activity_is_valid_for_digest( $activity_id_raw, $type, $userdata->user_id ) ) {
+			if ( bp_ges_activity_is_valid_for_digest( $activity_id_raw, $type, $user_id ) ) {
 				$activity_ids[] = $activity_id_raw;
 			}
 		}
