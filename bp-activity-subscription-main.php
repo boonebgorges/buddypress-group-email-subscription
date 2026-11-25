@@ -110,7 +110,7 @@ class Group_Activity_Subscription extends BP_Group_Extension {
 
 	public function ass_add_javascript() {
 		if ( apply_filters( 'ass_load_assets', bp_is_groups_component() ) ) {
-			$revision_date = '20200623';
+			$revision_date = '20261125';
 
 			wp_register_script(
 				'bp-activity-subscription-js',
@@ -121,16 +121,6 @@ class Group_Activity_Subscription extends BP_Group_Extension {
 			);
 
 			wp_enqueue_script( 'bp-activity-subscription-js' );
-
-			wp_localize_script(
-				'bp-activity-subscription-js',
-				'bp_ass',
-				array(
-					'mute'   => __( 'Mute', 'buddypress-group-email-subscription' ),
-					'follow' => __( 'Follow', 'buddypress-group-email-subscription' ),
-					'error'  => __( 'Error', 'buddypress-group-email-subscription' ),
-				)
-			);
 		}
 	}
 

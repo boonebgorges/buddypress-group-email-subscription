@@ -17,8 +17,6 @@ function ass_group_subscribe_settings() {
 
 	$submit_link = bp_get_groups_action_link( 'notifications' );
 
-	$settings_link = bp_loggedin_user_url( bp_members_get_path_chunks( array( bp_get_settings_slug(), 'notifications' ) ) );
-
 	?>
 	<div id="ass-email-subscriptions-options-page">
 	<h3 class="activity-subscription-settings-title"><?php esc_html_e( 'Email Subscription Options', 'buddypress-group-email-subscription' ); ?></h3>

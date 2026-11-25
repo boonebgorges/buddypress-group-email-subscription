@@ -2316,22 +2316,6 @@ function ass_get_default_subscription( $group = false ) {
 //!SUPPORT FUNCTIONS
 //
 
-// return array of users who match a usermeta value
-function ass_user_settings_array( $setting ) {
-	global $wpdb;
-
-	$like    = '%' . $wpdb->esc_like( $setting ) . '%';
-	$results = $wpdb->get_results( $wpdb->prepare( "SELECT user_id, meta_value FROM $wpdb->usermeta WHERE meta_key LIKE %s", $like ) );
-
-	$settings = array();
-
-	foreach ( $results as $result ) {
-		$settings[ $result->user_id ] = $result->meta_value;
-	}
-
-	return $settings;
-}
-
 /**
  * Cleans up the email content
  *

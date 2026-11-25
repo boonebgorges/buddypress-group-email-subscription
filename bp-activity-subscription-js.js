@@ -21,55 +21,6 @@ jQuery( document ).ready(
 			}
 		}
 
-		// topic follow/mute
-		$( document ).on(
-			"click",
-			'.ass-topic-subscribe > a',
-			function () {
-				var it = $( this ),
-				theid  = $( this ).attr( 'id' ),
-				stheid = theid.split( '-' ),
-				data;
-
-				//$('.pagination .ajax-loader').toggle();
-
-				data = {
-					action: 'ass_ajax',
-					a: stheid[0],
-					topic_id: stheid[1],
-					group_id: stheid[2]
-					//,_ajax_nonce: stheid[2]
-				};
-
-				// TODO: add ajax code to give status feedback that will fade out
-
-				$.post(
-					ajaxurl,
-					data,
-					function ( response ) {
-						var m, theid;
-
-						if ( response == 'follow' ) {
-							m     = bp_ass.mute;
-							theid = theid.replace( 'follow', 'mute' );
-						} else if ( response == 'mute' ) {
-							m     = bp_ass.follow;
-							theid = theid.replace( 'mute', 'follow' );
-						} else {
-							m = bp_ass.error;
-						}
-
-						$( it ).html( m );
-						$( it ).attr( 'id', theid );
-						$( it ).attr( 'title', '' );
-
-						//$('.pagination .ajax-loader').toggle();
-
-					}
-				);
-			}
-		);
-
 		// group subscription options
 		$( document ).on(
 			"click",
