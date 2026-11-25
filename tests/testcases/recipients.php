@@ -610,4 +610,57 @@ class BPGES_Tests_Recipients extends BP_UnitTestCase {
 
 		$this->assertCount( 0, $queued );
 	}
+
+	/**
+	 * Submits the form on a group's Email Options page.
+	 */
+	protected function submit_group_settings( $level ) {
+		require_once __DIR__ . '/../../screen-notifications.php';
+
+		self::set_current_user( $this->user_id );
+
+		$bp            = buddypress();
+		$old_component = $bp->current_component;
+		$old_action    = $bp->current_action;
+		$old_group     = $bp->groups->current_group;
+		$old_post      = $_POST;
+
+		$bp->current_component     = 'groups';
+		$bp->current_action        = 'notifications';
+		$bp->groups->current_group = groups_get_group( $this->group_id );
+
+		$nonce = wp_create_nonce( 'bpges_subscribe' );
+		$_POST = array(
+			'bpges-subscribe-nonce' => $nonce,
+			'ass-save'              => '1',
+			'ass_group_id'          => $this->group_id,
+			'ass_group_subscribe'   => $level,
+		);
+
+		$_REQUEST['bpges-subscribe-nonce'] = $nonce;
+
+		ass_update_group_subscribe_settings();
+
+		unset( $_REQUEST['bpges-subscribe-nonce'] );
+		$_POST                     = $old_post;
+		$bp->current_component     = $old_component;
+		$bp->current_action        = $old_action;
+		$bp->groups->current_group = $old_group;
+
+		return ass_get_group_subscription_status( $this->user_id, $this->group_id );
+	}
+
+	public function test_group_settings_form_should_only_accept_valid_levels() {
+		groups_join_group( $this->group_id, $this->user_id );
+
+		$this->assertSame( 'dig', $this->submit_group_settings( 'dig' ) );
+		foreach ( array( 'delete', 'foo', '', array( 'sum' ) ) as $level ) {
+			$this->assertSame( 'dig', $this->submit_group_settings( $level ) );
+		}
+		$this->assertSame( 'no', $this->submit_group_settings( 'no' ) );
+	}
+
+	public function test_group_settings_form_should_reject_nonmembers() {
+		$this->assertFalse( $this->submit_group_settings( 'dig' ) );
+	}
 }

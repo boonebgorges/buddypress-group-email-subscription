@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 
 /**
  * @group digests
@@ -326,6 +326,36 @@ class BPGES_Tests_Digests extends BP_UnitTestCase {
 			)
 		);
 		$this->assertEmpty( $query->get_results() );
+	}
+
+	public function test_preview_should_be_sanitized() {
+		$u = self::factory()->user->create();
+		$g = self::factory()->group->create();
+		groups_join_group( $g, $u );
+
+		$a = self::factory()->activity->create(
+			array(
+				'component' => 'groups',
+				'type'      => 'activity_update',
+				'item_id'   => $g,
+			)
+		);
+
+		$callback = function ( $message ) {
+			return $message . '<script>evil()</script><b onclick="evil()">Bold</b>';
+		};
+
+		add_filter( 'ass_digest_format_item', $callback );
+		ob_start();
+		bpges_generate_digest( $u, 'dig', array( $g => array( $a ) ), true );
+		$output = ob_get_clean();
+		remove_filter( 'ass_digest_format_item', $callback );
+
+		$this->assertStringNotContainsString( '<script', $output );
+		$this->assertStringNotContainsString( 'onclick', $output );
+		$this->assertStringContainsString( '<b>Bold</b>', $output );
+		$this->assertStringContainsString( 'class="digest-item"', $output );
+		$this->assertStringContainsString( 'style="', $output );
 	}
 
 	public function use_mockmailer() {
