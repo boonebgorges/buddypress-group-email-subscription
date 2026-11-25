@@ -20,4 +20,21 @@ class BPGES_Tests_Assets extends BP_UnitTestCase {
 		$this->assertSame( wp_parse_url( home_url(), PHP_URL_HOST ), wp_parse_url( $src, PHP_URL_HOST ) );
 		$this->assertFileExists( dirname( dirname( __DIR__ ) ) . '/' . $relative );
 	}
+
+	public function test_email_notice_script_should_not_be_mangled() {
+		require_once __DIR__ . '/../../admin.php';
+		require_once ABSPATH . 'wp-admin/includes/admin.php';
+
+		set_current_screen( bp_get_email_post_type() );
+		ob_start();
+		ass_bp_email_admin_notice();
+		$output = ob_get_clean();
+		set_current_screen( 'front' );
+
+		$this->assertStringContainsString( 'id="bp-ges-notice"', $output );
+		$this->assertStringContainsString( "$( '#bp-email-typechecklist input:checked' )", $output );
+		$this->assertStringNotContainsString( "\\'", $output );
+		$this->assertStringNotContainsString( '\\n', $output );
+		$this->assertStringNotContainsString( '&', substr( $output, strpos( $output, '<script' ) ) );
+	}
 }

@@ -358,6 +358,69 @@ class BPGES_Tests_Digests extends BP_UnitTestCase {
 		$this->assertStringContainsString( 'style="', $output );
 	}
 
+	public function test_user_id_should_be_passed_to_validity_filter() {
+		$u = self::factory()->user->create();
+		$g = self::factory()->group->create();
+		$a = self::factory()->activity->create(
+			array(
+				'component' => 'groups',
+				'type'      => 'activity_update',
+				'item_id'   => $g,
+			)
+		);
+
+		$found    = array();
+		$callback = function ( $is_valid, $activity_id, $digest_type, $user_id ) use ( &$found ) {
+			$found[] = $user_id;
+			return $is_valid;
+		};
+
+		add_filter( 'bp_ges_activity_is_valid_for_digest', $callback, 10, 4 );
+		ob_start();
+		bpges_generate_digest( $u, 'dig', array( $g => array( $a ) ), true );
+		ob_end_clean();
+		remove_filter( 'bp_ges_activity_is_valid_for_digest', $callback, 10 );
+
+		$this->assertSame( array( $u ), $found );
+	}
+
+	public function test_view_link_style_should_be_valid() {
+		$activity = new BP_Activity_Activity(
+			self::factory()->activity->create(
+				array(
+					'component' => 'groups',
+					'type'      => 'activity_update',
+				)
+			)
+		);
+
+		$item = ass_digest_format_item( $activity, 'dig' );
+		$this->assertStringNotContainsString( 'http://style', $item );
+		$this->assertStringContainsString( '<a style="" class="digest-item-view-link" href="', $item );
+	}
+
+	public function test_view_link_style_should_be_filterable() {
+		$activity = new BP_Activity_Activity(
+			self::factory()->activity->create(
+				array(
+					'component' => 'groups',
+					'type'      => 'activity_update',
+				)
+			)
+		);
+
+		$callback = function ( $css ) {
+			$css['view_link'] = 'style="color:#f00;"';
+			return $css;
+		};
+
+		add_filter( 'ass_email_css', $callback );
+		$item = ass_digest_format_item( $activity, 'dig' );
+		remove_filter( 'ass_email_css', $callback );
+
+		$this->assertStringContainsString( '<a style="color:#f00;" class="digest-item-view-link"', $item );
+	}
+
 	public function use_mockmailer() {
 		return 'GES_Mock_Mailer';
 	}
