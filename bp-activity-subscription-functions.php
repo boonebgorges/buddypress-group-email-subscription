@@ -1514,6 +1514,12 @@ function ass_bp_email_footer_html_unsubscribe_links() {
  * @since 3.2.2
  */
 function ass_group_activity_edits( $activity ) {
+	// Comments don't belong to the groups component, and are only saved once on creation.
+	if ( 'activity_comment' === $activity->type && ! empty( $activity->id ) ) {
+		remove_action( 'bp_activity_after_save', 'ass_group_notification_activity', 50 );
+		return;
+	}
+
 	// hack to avoid duplicate action firing during activity saving
 	// @see https://buddypress.trac.wordpress.org/ticket/3980
 	static $run_once = false;
