@@ -2400,12 +2400,13 @@ function ass_clean_subject_html( $subject ) {
 
 // Check how long the user has been registered and return false if not long enough. Return true if setting not active off ( ie. 'n/a')
 function ass_registered_long_enough( $activity_user_id ) {
-	$ass_reg_age_setting = get_site_option( 'ass_activity_frequency_ass_registered_req' );
+	$ass_reg_age_setting = bp_get_option( 'ass_registered_req' );
 
 	if ( is_numeric( $ass_reg_age_setting ) ) {
 		$current_user_info = get_userdata( $activity_user_id );
 
-		if ( strtotime( current_time( 'mysql', 0 ) ) - strtotime( $current_user_info->user_registered ) < ( $ass_reg_age_setting * 24 * 60 * 60 ) ) {
+		// Registration dates are stored in UTC.
+		if ( $current_user_info && time() - strtotime( $current_user_info->user_registered . ' UTC' ) < ( $ass_reg_age_setting * DAY_IN_SECONDS ) ) {
 			return false;
 		}
 	}
