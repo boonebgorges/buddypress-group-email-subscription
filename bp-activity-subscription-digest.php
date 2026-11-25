@@ -250,9 +250,7 @@ function bpges_generate_digest( $user_id, $type, $group_activity_ids, $is_previe
 	$message .= '</div>';
 
 	if ( $is_preview ) {
-		// Escaped as it's built.
-		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-		echo $message;
+		echo wp_kses_post( $message );
 		return;
 	}
 
