@@ -331,7 +331,7 @@ function ass_generate_notification( $args = array() ) {
 	$blogname    = '[' . get_blog_option( BP_ROOT_BLOG, 'blogname' ) . ']';
 	$subject     = apply_filters( 'bp_ass_activity_notification_subject', $r['action'] . ' ' . $blogname, $r['action'], $blogname );
 	$the_content = apply_filters( 'bp_ass_activity_notification_content', $r['content'], $activity_obj, $r['action'], $group );
-	$the_content = ass_clean_content( $the_content, $activity_obj );
+	$the_content = bpges_clean_content_for_email( $the_content, $activity_obj );
 
 	// If message has no content (as in the case of group joins, etc), we'll use a different
 	// $message template
@@ -396,6 +396,7 @@ To view or reply, log in and go to:
 		$the_content = ( true === function_exists( 'bbp_filter_kses' ) ) ? wp_unslash( bbp_filter_kses( $the_content ) ) : $the_content;
 
 		$the_content = apply_filters( 'bp_ass_activity_notification_content', $the_content, $activity_obj, $r['action'], $group );
+		$the_content = wp_kses_post( $the_content );
 	}
 
 	// get subscribed users for the group
@@ -573,7 +574,7 @@ To view or reply, log in and go to:
 			// Send the email
 			if ( $user->user_email ) {
 				// Custom GES email tokens.
-				$user_message_args['ges.action']  = stripslashes( $activity_obj->action ); // Unfiltered.
+				$user_message_args['ges.action']  = wp_kses_post( stripslashes( $activity_obj->action ) );
 				$user_message_args['ges.subject'] = wp_strip_all_tags( stripslashes( $r['action'] ) ); // Unfiltered.
 
 				$user_message_args['ges.email-setting-description'] = $email_setting_desc;
@@ -689,7 +690,7 @@ function bpges_generate_notification( BPGES_Queued_Item $queued_item ) {
 	$blogname    = '[' . get_blog_option( BP_ROOT_BLOG, 'blogname' ) . ']';
 	$subject     = apply_filters( 'bp_ass_activity_notification_subject', $action_for_subject_line . ' ' . $blogname, $action_for_subject_line, $blogname );
 	$the_content = apply_filters( 'bp_ass_activity_notification_content', $activity->content, $activity, $action_for_email_content, $group );
-	$the_content = ass_clean_content( $the_content, $activity );
+	$the_content = bpges_clean_content_for_email( $the_content, $activity );
 
 	/*
 	 * If it's an activity item, switch the activity permalink to the group homepage
@@ -785,6 +786,7 @@ To view or reply, log in and go to:
 		$the_content = ( true === function_exists( 'bbp_filter_kses' ) ) ? wp_unslash( bbp_filter_kses( $the_content ) ) : $the_content;
 
 		$the_content = apply_filters( 'bp_ass_activity_notification_content', $the_content, $activity, $action_for_email_content, $group );
+		$the_content = wp_kses_post( $the_content );
 
 		// Check for $self_notify status.
 		if ( (int) $activity->user_id === (int) $user_id ) {
@@ -901,7 +903,7 @@ If you feel this service is being misused please speak to the website administra
 	// Send the email
 	if ( $user->user_email ) {
 		// Custom GES email tokens.
-		$user_message_args['ges.action']  = stripslashes( $action_for_email_content ); // Unfiltered.
+		$user_message_args['ges.action']  = wp_kses_post( stripslashes( $action_for_email_content ) );
 		$user_message_args['ges.subject'] = $subject; // Unfiltered.
 
 		$user_message_args['ges.email-setting-description'] = $email_setting_desc;
@@ -1068,6 +1070,11 @@ function ass_send_email( $email_type, $to, $args ) {
 		 */
 		$args = apply_filters( 'ass_send_email_args', $args, $email_type );
 
+		// Must come after all filters, since any of them may introduce user-provided content.
+		if ( ! empty( $args['tokens'] ) && is_array( $args['tokens'] ) ) {
+			$args['tokens'] = bpges_escape_email_token_values( $args['tokens'] );
+		}
+
 		// Email time!
 		$send = bp_send_email( $email_type, (int) $args['tokens']['recipient.id'], $args );
 
@@ -1117,6 +1124,32 @@ function ass_send_email( $email_type, $to, $args ) {
 
 		return wp_mail( $to, $args['subject'], $wp_mail_content, $headers );
 	}
+}
+
+/**
+ * Prevents email tokens that appear within token *values* from being expanded.
+ *
+ * BuddyPress replaces tokens in more than one pass, so text like
+ * '{{recipient.email}}' in user-provided content would otherwise be replaced.
+ * All opening braces are encoded, rather than just pairs, so that a token can't
+ * be assembled from fragments.
+ *
+ * The braces are displayed normally in HTML. BuddyPress decodes entities in
+ * subjects and in plaintext content after tokens have been replaced.
+ *
+ * @since 4.2.5
+ *
+ * @param array $tokens Email tokens.
+ * @return array
+ */
+function bpges_escape_email_token_values( $tokens ) {
+	foreach ( $tokens as $token => $value ) {
+		if ( is_string( $value ) ) {
+			$tokens[ $token ] = str_replace( '{', '&#123;', $value );
+		}
+	}
+
+	return $tokens;
 }
 
 /**
@@ -2216,6 +2249,30 @@ function ass_clean_content( $content, $activity = null ) {
 	 * @param BP_Activity_Activity $activity Activity object.
 	 */
 	return apply_filters( 'ass_clean_content', $content, $activity );
+}
+
+/**
+ * Cleans content for use in the body of an email.
+ *
+ * Entities are left encoded, because the content is used as HTML. (Plaintext
+ * emails are generated by converting from HTML.) Decoding them would turn
+ * escaped text like '&lt;form&gt;' into markup.
+ *
+ * @since 4.2.5
+ *
+ * @param string               $content  Email content.
+ * @param BP_Activity_Activity $activity Activity object.
+ * @return string
+ */
+function bpges_clean_content_for_email( $content, $activity = null ) {
+	$removed = remove_filter( 'ass_clean_content', 'ass_html_entity_decode', 8 );
+	$content = ass_clean_content( $content, $activity );
+
+	if ( $removed ) {
+		add_filter( 'ass_clean_content', 'ass_html_entity_decode', 8 );
+	}
+
+	return wp_kses_post( $content );
 }
 
 // By default, we run content through these filters, which can be individually removed
