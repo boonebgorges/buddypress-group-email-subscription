@@ -90,9 +90,13 @@ add_action( 'bbp_ready', 'ass_bbp_ready' );
 function ass_bbp_remove_topic_subscribers( $retval = array() ) {
 	global $bp;
 
-	// get group sub status
 	// we're using the direct, global reference for sanity's sake
-	$group_user_subscriptions = groups_get_groupmeta( $bp->groups->current_group->id, 'ass_subscribed_users' );
+	if ( empty( $bp->groups->current_group->id ) ) {
+		return $retval;
+	}
+
+	// get group sub status
+	$group_user_subscriptions = ass_get_subscriptions_for_group( $bp->groups->current_group->id );
 
 	// loop through all bbP topic subscribers and check against group sub status
 	foreach ( $retval as $index => $user_id ) {
