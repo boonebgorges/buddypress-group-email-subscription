@@ -4,8 +4,8 @@
  * @group digests
  */
 class BPGES_Tests_Digests extends BP_UnitTestCase {
-	public function setUp() {
-		parent::setUp();
+	public function set_up() {
+		parent::set_up();
 
 		$this->reset_phpmailer_instance();
 
@@ -17,11 +17,11 @@ class BPGES_Tests_Digests extends BP_UnitTestCase {
 		add_filter( 'bp_send_email_delivery_class', array( $this, 'use_mockmailer' ) );
 	}
 
-	public function tearDown() {
+	public function tear_down() {
 		$this->reset_phpmailer_instance();
 		remove_filter( 'bp_send_email_delivery_class', array( $this, 'use_mockmailer' ) );
 
-		parent::tearDown();
+		parent::tear_down();
 	}
 
 	public function test_stale_item_daily_digest() {
