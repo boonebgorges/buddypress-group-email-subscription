@@ -118,6 +118,10 @@ function ass_group_notification_activity( BP_Activity_Activity $activity ) {
 		return;
 	}
 
+	if ( $activity->is_spam ) {
+		return;
+	}
+
 	/**
 	 * Allows activity item queuing to be prevented.
 	 *
