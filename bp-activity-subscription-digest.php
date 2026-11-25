@@ -126,8 +126,6 @@ function bpges_generate_digest( $user_id, $type, $group_activity_ids, $is_previe
 	$footer = apply_filters( 'ass_digest_footer', $footer, $type );
 
 	// initialize some strings
-	$bp = buddypress();
-
 	$summary          = '';
 	$activity_message = '';
 	$body             = '';
@@ -155,7 +153,7 @@ function bpges_generate_digest( $user_id, $type, $group_activity_ids, $is_previe
 	// Keep an unmodified copy of the activity IDs to be passed to filters.
 	$group_activity_ids_pristine = $group_activity_ids;
 
-	$header = "<div class=\"digest-header\" {$ass_email_css['title']}>$title " . esc_html__( 'at', 'buddypress-group-email-subscription' ) . " <a href='" . esc_url( $bp->root_domain ) . "'>$blogname</a></div>\n\n";
+	$header = "<div class=\"digest-header\" {$ass_email_css['title']}>$title " . esc_html__( 'at', 'buddypress-group-email-subscription' ) . " <a href='" . esc_url( bp_get_root_url() ) . "'>$blogname</a></div>\n\n";
 
 	$message = apply_filters( 'ass_digest_header', $header, $title, $ass_email_css['title'] );
 

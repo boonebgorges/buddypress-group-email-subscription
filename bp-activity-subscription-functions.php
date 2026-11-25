@@ -2468,7 +2468,7 @@ function ass_user_unsubscribe_form() {
 
 	/* translators: Continue to "SITE NAME or GROUP NAME" */
 	$link_label = esc_html__( 'Continue to %s', 'buddypress-group-email-subscription' );
-	$link_href  = bp_get_root_domain();
+	$link_href  = bp_get_root_url();
 	$link_text  = get_option( 'blogname' );
 
 	// Unsubscribe time.
