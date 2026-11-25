@@ -212,8 +212,8 @@ function ass_group_notification_activity( BP_Activity_Activity $activity ) {
 			$send_immediately = true;
 		}
 
-		// Special case: users should not get immediate notifications of their own group activity updates.
-		if ( 'activity_update' === $activity->type && $activity->user_id === $user_id ) {
+		// Special case: users should not get immediate notifications of their own group activity updates or comments.
+		if ( in_array( $activity->type, array( 'activity_update', 'activity_comment' ), true ) && (int) $activity->user_id === (int) $user_id ) {
 			$send_immediately = false;
 		}
 
