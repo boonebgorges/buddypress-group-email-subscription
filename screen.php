@@ -37,8 +37,9 @@ function bpges_use_new_options_panel() {
  * Used for new options panel.
  *
  * @since 4.0.0
+ * @since 4.2.5 Bundled with the plugin, rather than loaded from a third-party CDN.
  *
- * @link https://github.com/nico3333fr/van11y-accessible-modal-tooltip-aria/blob/master/LICENSE
+ * @link https://github.com/nico3333fr/van11y-accessible-modal-tooltip-aria/tree/e351809061dd68418feae4890d26bd6a3c49e96b
  */
 add_action(
 	'bp_enqueue_scripts',
@@ -49,9 +50,9 @@ add_action(
 
 		wp_enqueue_script(
 			'van11y-accessible-modal-tooltip-aria',
-			'https://cdn.rawgit.com/nico3333fr/van11y-accessible-modal-tooltip-aria/e3518090/dist/van11y-accessible-modal-tooltip-aria.min.js',
+			plugins_url( 'lib/van11y-accessible-modal-tooltip-aria/van11y-accessible-modal-tooltip-aria.min.js', __FILE__ ),
 			[],
-			md5( GES_REVISION_DATE ),
+			'2.3.0',
 			true
 		);
 	},
