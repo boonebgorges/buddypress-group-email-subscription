@@ -77,7 +77,7 @@ class Group_Activity_Subscription extends BP_Group_Extension {
 
 		$screens = [
 			'edit'   => [
-				'enabled' => 'no' !== get_option( 'ass-admin-can-send-email' ),
+				'enabled' => 'no' !== bp_get_option( 'ass-admin-can-send-email' ),
 			],
 			'create' => [
 				'enabled' => false,

@@ -154,7 +154,7 @@ function ass_admin_notice() {
 		return;
 	}
 
-	if ( 'no' === get_option( 'ass-admin-can-send-email' ) ) {
+	if ( 'no' === bp_get_option( 'ass-admin-can-send-email' ) ) {
 		return;
 	}
 
@@ -275,6 +275,10 @@ function ass_save_welcome_email() {
 		}
 
 		if ( ! groups_is_user_admin( bp_loggedin_user_id(), bp_get_current_group_id() ) && ! is_super_admin() ) {
+			return;
+		}
+
+		if ( 'no' === bp_get_option( 'ass-admin-can-send-email' ) ) {
 			return;
 		}
 

@@ -23,7 +23,7 @@ function ass_group_unsubscribe_links( $user_id, $group_id = 0 ) {
 	// translators: group unsubscribe link for user.
 	$links = sprintf( __( 'To disable all notifications for this group, click: %s', 'buddypress-group-email-subscription' ), ass_get_group_unsubscribe_link_for_user( $user_id, $group_id ) );
 
-	if ( 'yes' === get_option( 'ass-global-unsubscribe-link' ) ) {
+	if ( 'yes' === bp_get_option( 'ass-global-unsubscribe-link' ) ) {
 		// translators: global unsubscribe link for user.
 		$links .= "\n\n" . sprintf( __( 'Or to disable notifications for *all* your groups, click: %s', 'buddypress-group-email-subscription' ), ass_get_group_unsubscribe_link_for_user( $user_id, 0, true ) );
 	}
@@ -1517,7 +1517,7 @@ function ass_bp_email_footer_html_unsubscribe_links() {
 				esc_html__( 'Unsubscribe from this group', 'buddypress-group-email-subscription' )
 			);
 
-			if ( 'yes' === get_option( 'ass-global-unsubscribe-link' ) ) {
+			if ( 'yes' === bp_get_option( 'ass-global-unsubscribe-link' ) ) {
 				$footer_links[] = sprintf(
 					$link_format,
 					esc_url( $tokens['ges.unsubscribe-global'] ),
@@ -2479,7 +2479,7 @@ function ass_manage_members_email_status( $user_id = '', $group = '' ) {
 	global $members_template, $groups_template;
 
 	// if group admins / mods cannot manage email subscription settings, stop now!
-	if ( 'no' === get_option( 'ass-admin-can-edit-email' ) ) {
+	if ( 'no' === bp_get_option( 'ass-admin-can-edit-email' ) ) {
 		return;
 	}
 
@@ -2580,7 +2580,7 @@ function ass_unsubscribe_user( $user_id = 0, $groups = array() ) {
 
 // Process request for logged in user unsubscribing via link in notifications settings
 function ass_user_unsubscribe_action() {
-	if ( 'yes' !== get_option( 'ass-global-unsubscribe-link' ) || ! bp_is_settings_component() || ! isset( $_GET['ass_unsubscribe'] ) ) {
+	if ( 'yes' !== bp_get_option( 'ass-global-unsubscribe-link' ) || ! bp_is_settings_component() || ! isset( $_GET['ass_unsubscribe'] ) ) {
 		return;
 	}
 
@@ -2637,7 +2637,7 @@ function bpges_process_unsubscribe_request() {
 	$is_submit  = ! empty( $_POST['submit'] );
 	// phpcs:enable WordPress.Security.NonceVerification
 
-	if ( ! $group_id && 'yes' !== get_option( 'ass-global-unsubscribe-link' ) ) {
+	if ( ! $group_id && 'yes' !== bp_get_option( 'ass-global-unsubscribe-link' ) ) {
 		return $error;
 	}
 
@@ -2835,7 +2835,7 @@ function ass_send_welcome_email( $group_id, $user_id ) {
 		return;
 	}
 
-	if ( 'yes' === get_option( 'ass-global-unsubscribe-link' ) ) {
+	if ( 'yes' === bp_get_option( 'ass-global-unsubscribe-link' ) ) {
 		$global_link = ass_get_group_unsubscribe_link_for_user( $user_id, 0, true );
 
 		$message .= "\n\n---------------------\n";
@@ -3000,7 +3000,7 @@ function ass_self_post_notification( $user_id = false ) {
 }
 
 function ass_weekly_digest_week() {
-	$ass_weekly_digest = (int) get_option( 'ass_weekly_digest' );
+	$ass_weekly_digest = (int) bp_get_option( 'ass_weekly_digest' );
 
 	if ( 1 === $ass_weekly_digest ) {
 		return __( 'Monday', 'buddypress-group-email-subscription' );

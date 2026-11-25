@@ -79,7 +79,7 @@ function ass_add_notice_to_notifications_page() {
 							<?php // translators: 'My Groups' link ?>
 							<p><?php printf( esc_html__( 'To change the email notification settings for your groups, go to %s and click "Change" for each group.', 'buddypress-group-email-subscription' ), '<a href="' . esc_url( $user_groups_link ) . '">' . esc_html__( 'My Groups', 'buddypress-group-email-subscription' ) . '</a>' ); ?></p>
 
-							<?php if ( 'yes' === get_option( 'ass-global-unsubscribe-link' ) ) : ?>
+							<?php if ( 'yes' === bp_get_option( 'ass-global-unsubscribe-link' ) ) : ?>
 								<p><a href="<?php echo esc_url( wp_nonce_url( add_query_arg( 'ass_unsubscribe', 'all' ), 'ass_unsubscribe_all_' . bp_displayed_user_id() ) ); ?>"><?php esc_html_e( "Or set all your group's email options to No Email", 'buddypress-group-email-subscription' ); ?></a></p>
 							<?php endif; ?>
 						</td>
