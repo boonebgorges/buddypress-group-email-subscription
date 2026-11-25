@@ -1576,7 +1576,7 @@ function bpges_format_activity_action_bpges_notice( $action, $activity, $subject
 		'%1$s posted a notice in the group %2$s: "%3$s"',
 		$user_link,
 		sprintf( '<a href="%s">%s</a>', esc_attr( $group_link ), esc_html( bp_get_group_name( $group ) ) ),
-		$subject
+		esc_html( $subject )
 	);
 }
 
