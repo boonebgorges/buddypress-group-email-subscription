@@ -1,6 +1,6 @@
 # Running the tests
 
-Requires PHP 7.4+, Composer, and a MySQL/MariaDB server. WordPress, its test
+Requires PHP 8.0+, Composer, and a MySQL/MariaDB server. WordPress, its test
 library, and BuddyPress are installed into `vendor/` as dev dependencies.
 
 1. `composer install`

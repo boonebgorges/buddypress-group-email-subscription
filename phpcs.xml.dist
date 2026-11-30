@@ -24,7 +24,7 @@
 	<exclude-pattern>html2text.php</exclude-pattern>
 
 	<!-- Check for PHP cross-version compatibility. -->
-	<config name="testVersion" value="5.6-"/>
+	<config name="testVersion" value="7.0-"/>
 	<rule ref="PHPCompatibilityWP" />
 
 	<!-- Include the WordPress-Extra standard. -->
@@ -47,19 +47,19 @@
 
 	<rule ref="WordPress.WP.DeprecatedClasses">
 		<properties>
-			<property name="minimum_wp_version" value="3.2"/>
+			<property name="minimum_wp_version" value="4.4"/>
 		</properties>
 	</rule>
 
 	<rule ref="WordPress.WP.DeprecatedFunctions">
 		<properties>
-			<property name="minimum_wp_version" value="3.2"/>
+			<property name="minimum_wp_version" value="4.4"/>
 		</properties>
 	</rule>
 
 	<rule ref="WordPress.WP.DeprecatedParameters">
 		<properties>
-			<property name="minimum_wp_version" value="3.2"/>
+			<property name="minimum_wp_version" value="4.4"/>
 		</properties>
 	</rule>
 

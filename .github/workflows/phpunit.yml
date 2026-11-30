@@ -39,7 +39,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        php: ['7.4', '8.2', '8.5']
+        php: ['8.0', '8.2', '8.5']
         multisite: [false, true]
 
     services:

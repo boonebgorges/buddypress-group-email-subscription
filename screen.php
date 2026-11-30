@@ -35,7 +35,7 @@ function bpges_use_new_options_panel() {
  * Enqueues the script for the new options panel.
  *
  * @since 4.0.0
- * @since 4.2.5 Uses our own script, in place of van11y-accessible-modal-tooltip-aria.
+ * @since 4.3.0 Uses our own script, in place of van11y-accessible-modal-tooltip-aria.
  */
 add_action(
 	'bp_enqueue_scripts',

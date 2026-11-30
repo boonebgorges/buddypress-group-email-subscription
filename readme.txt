@@ -2,10 +2,10 @@
 Contributors: dwenaus, boonebgorges, r-a-y
 Description: Allow users to receive email notifications of group activity. Weekly or daily digests are available.
 Tags: buddypress, bp, activities, activity, groups, group, emails, email, notifications, notification, subscribe, subscription, digest, summary
-Requires at least: 3.2
-Requires PHP: 5.3
-Tested up to: 6.6
-Stable tag: 4.2.4
+Requires at least: 4.4
+Requires PHP: 7.0
+Tested up to: 7.2
+Stable tag: 4.3.0
 
 == Description ==
 
@@ -26,19 +26,16 @@ DEFAULT SUBSCRIPTION STATUS
 Group admins can choose one of the 5 subscription levels as a default that gets applied when new members join.
 
 DIGEST AND SUMMARY EMAILS
-The daily digest email is sent every morning and contains all the emails from all the groups a user is subscribed to. The digest begins with a helpful topic summary. The weekly summary email contains the topic titles from the past week by default. Summary and digest timing can be configured in the back end. (The admin can view a sample of the digests and summaries in the queue by going adding this to your url: mydomain.com/sum=1. This won't send emails just show what will be sent)
+The daily digest email is sent every morning and contains all the emails from all the groups a user is subscribed to. The digest begins with a helpful topic summary. The weekly summary email contains the topic titles from the past week by default. Summary and digest timing can be configured in the back end. (The admin can view a sample of the digests and summaries in the queue by going adding this to your url: mydomain.com/?sum=1. This won't send emails just show what will be sent)
 
 HTML EMAILS
 The digest and summary emails are sent out in multipart HTML and plain text email format. This makes the digest much more readable with better links. The email is multipart so users who need only plain text will get plain text.
 
-EMAILS FOR TOPICS I'VE STARTED OR COMMENTED ON (only available with BuddyPress legacy discussion forums)
-Users receive email notifications when someone replies to a topic they create or comment on (similar to Facebook). This happens whether they are subscribed or not. Users can control this behaviour in their notifications page.
-
-TOPIC FOLLOW AND MUTE (only available with BuddyPress legacy discussion forums)
-Users who are not fully subscribed to a group (ie. maybe they are on digest) can choose to get immediate email updates for specific topic threads. Any subsequent replies to that thread will be emailed to them. In an opposite way, users who are fully subscribed to a group but want to stop getting emails from a specific (perhaps annoying) thread can choose to mute that topic.  bbPress plugin users can utilize the "Subscribe" / "Notify me of follow-up replies via email" option.
+FORUM TOPICS
+If you use bbPress, group members who do not receive All Email can follow specific topics using bbPress's "Subscribe" / "Notify me of follow-up replies via email" option.
 
 ADMIN NOTIFICATION
-Group admins can send out an email to all group members from the group's admin section. This feature is helpful to quickly communicate to the whole group, but it should be used with caution.
+Group admins can send out a notice to group members from the group's admin section. By default, members receive notices according to their subscription level. This feature is helpful to quickly communicate to the group, but it should be used with caution.
 
 GROUP ADMINS CAN SET SUBSCRIPTION LEVEL
 Group admins can set the subscription level for existing users on the group's "Admin > Manage Members" page - either one by one or all at once.
@@ -92,6 +89,62 @@ For bug reports or to add patches or translation files, please visit the [GES Gi
 7. Admin Settings
 
 == Changelog ==
+
+= 4.3.0 =
+This is a security release. All sites are encouraged to update. Some of the changes below affect who receives email, so please review them when updating.
+
+Security:
+
+* Fixed stored XSS vulnerability in the subject of group admin notices.
+* Fixed stored XSS vulnerability in the subscription options panel.
+* Prevented user-provided content from being interpreted as tokens or unsafe HTML in outgoing emails.
+* Improved permission checks when changing subscription levels. Group admins can only change the subscription levels of group members.
+* Only current, unbanned members of a group receive email about the group.
+* Activity marked as spam, or deleted, is no longer sent in immediate emails.
+* Improved security of unsubscribe links and of the unsubscribe confirmation page.
+* Group welcome emails are sanitized, and no longer use the email address of a group admin.
+* The plugin no longer loads JavaScript from a third-party CDN.
+* Improved validation and sanitization of settings and group admin notices.
+
+Changes you may notice:
+
+* Unsubscribe links in emails sent before this update no longer work. Users should use the link in a newer email, or change their settings on the site.
+* Welcome emails are sent from the site's default address. Replies no longer go to a group admin.
+* The "minimum age of user account" setting now works. If your site has a value saved, it will be enforced.
+* Email about comments on group activity now goes to subscribers of the group where the original activity was posted. Previously, it could be missed or go to the wrong group. Authors no longer receive immediate emails about their own comments.
+* Members subscribed to the Daily Digest now receive group admin notices in their digest.
+* Tokens, such as `{{recipient.name}}`, are no longer replaced when used in the text of a welcome email. They continue to work in email templates.
+* Removed support for the legacy forums bundled with old versions of BuddyPress. bbPress is not affected.
+* Now requires WordPress 4.4 and PHP 7.0, or greater.
+
+Bug fixes:
+
+* Fixed unsubscribe links on BuddyPress 12.0+.
+* Fixed "unsubscribe from all groups" links.
+* Fixed fatal error when joining a group, if both the welcome email and the global unsubscribe link are enabled.
+* Fixed bug that could cause bbPress users to receive duplicate emails about topics.
+* Fixed bug that prevented weekly summaries from being scheduled for Sunday.
+* Fixed bug that prevented queued emails from being removed when activity is deleted in bulk.
+* Fixed bug in the lookup of self-notification settings when sending emails.
+* Fixed "View" link markup in digests, and the notice shown when editing BPGES email templates.
+* Fixed some deprecation notices on BuddyPress 12.0+ and recent versions of PHP.
+
+For developers:
+
+* The `bpges_user_can_receive_group_email` filter can be used to allow non-members to receive group email. Sites that add recipients with the `bp_ges_group_user_subscriptions` filter will need it.
+* Plugins that build their own unsubscribe links must use `ass_get_group_unsubscribe_link_for_user()`.
+* Token values are escaped after the `ass_send_email_args` filter, so tokens contained in filtered values are no longer replaced.
+* Content passed to the `bp_ass_activity_notification_message` filter is now sanitized, with HTML entities encoded. Values passed to the `ass_admin_notice*` hooks are now sanitized.
+* Replaced the `van11y-accessible-modal-tooltip-aria` script with `bpges-options-panel`.
+* Removed the `ass_summary_follow_topic` filter, the `ass_user_settings_array()` function, and functions related to legacy forums.
+* Introduced `bpges_immediate_queue_batch_size` and `bpges_immediate_queue_queued_items_query_args` filters.
+* Updated the wp-background-processing library.
+* Overhauled automated tests, which no longer require a separate checkout of WordPress.
+
+Translations:
+
+* Added Polish translation.
+* Updated German translation.
 
 = 4.2.4 =
 * Fix regression in 4.2.3 that caused certain tokens not to be replaced in Welcome emails.
@@ -530,3 +583,8 @@ For bug reports or to add patches or translation files, please visit the [GES Gi
 
 = 1.0 =
 * Initial release.  Please test and provide feedback.  Not recommended for production sites.
+
+== Upgrade Notice ==
+
+= 4.3.0 =
+Security release; all sites should update. Affects who receives some emails, and unsubscribe links in emails already sent will stop working. Requires WP 4.4 and PHP 7.0. See changelog.
