@@ -1,11 +1,11 @@
-﻿<?php
+<?php
 
 /**
  * @group digests
  */
 class BPGES_Tests_Digests extends BP_UnitTestCase {
-	public function setUp() {
-		parent::setUp();
+	public function set_up() {
+		parent::set_up();
 
 		$this->reset_phpmailer_instance();
 
@@ -17,11 +17,11 @@ class BPGES_Tests_Digests extends BP_UnitTestCase {
 		add_filter( 'bp_send_email_delivery_class', array( $this, 'use_mockmailer' ) );
 	}
 
-	public function tearDown() {
+	public function tear_down() {
 		$this->reset_phpmailer_instance();
 		remove_filter( 'bp_send_email_delivery_class', array( $this, 'use_mockmailer' ) );
 
-		parent::tearDown();
+		parent::tear_down();
 	}
 
 	public function test_stale_item_daily_digest() {
@@ -228,6 +228,11 @@ class BPGES_Tests_Digests extends BP_UnitTestCase {
 			'action'    => 'Foo posted an activity update in the group Bar',
 		) );
 
+		// Only members receive digests.
+		foreach ( array( $g1, $g2, $g3 ) as $group_id ) {
+			groups_join_group( $group_id, $u2 );
+		}
+
 		ass_digest_record_activity( $a1, $u2, $g1, 'dig' );
 		ass_digest_record_activity( $a2, $u2, $g1, 'dig' );
 		ass_digest_record_activity( $a3, $u2, $g2, 'dig' );
@@ -321,6 +326,99 @@ class BPGES_Tests_Digests extends BP_UnitTestCase {
 			)
 		);
 		$this->assertEmpty( $query->get_results() );
+	}
+
+	public function test_preview_should_be_sanitized() {
+		$u = self::factory()->user->create();
+		$g = self::factory()->group->create();
+		groups_join_group( $g, $u );
+
+		$a = self::factory()->activity->create(
+			array(
+				'component' => 'groups',
+				'type'      => 'activity_update',
+				'item_id'   => $g,
+			)
+		);
+
+		$callback = function ( $message ) {
+			return $message . '<script>evil()</script><b onclick="evil()">Bold</b>';
+		};
+
+		add_filter( 'ass_digest_format_item', $callback );
+		ob_start();
+		bpges_generate_digest( $u, 'dig', array( $g => array( $a ) ), true );
+		$output = ob_get_clean();
+		remove_filter( 'ass_digest_format_item', $callback );
+
+		$this->assertStringNotContainsString( '<script', $output );
+		$this->assertStringNotContainsString( 'onclick', $output );
+		$this->assertStringContainsString( '<b>Bold</b>', $output );
+		$this->assertStringContainsString( 'class="digest-item"', $output );
+		$this->assertStringContainsString( 'style="', $output );
+	}
+
+	public function test_user_id_should_be_passed_to_validity_filter() {
+		$u = self::factory()->user->create();
+		$g = self::factory()->group->create();
+		$a = self::factory()->activity->create(
+			array(
+				'component' => 'groups',
+				'type'      => 'activity_update',
+				'item_id'   => $g,
+			)
+		);
+
+		$found    = array();
+		$callback = function ( $is_valid, $activity_id, $digest_type, $user_id ) use ( &$found ) {
+			$found[] = $user_id;
+			return $is_valid;
+		};
+
+		add_filter( 'bp_ges_activity_is_valid_for_digest', $callback, 10, 4 );
+		ob_start();
+		bpges_generate_digest( $u, 'dig', array( $g => array( $a ) ), true );
+		ob_end_clean();
+		remove_filter( 'bp_ges_activity_is_valid_for_digest', $callback, 10 );
+
+		$this->assertSame( array( $u ), $found );
+	}
+
+	public function test_view_link_style_should_be_valid() {
+		$activity = new BP_Activity_Activity(
+			self::factory()->activity->create(
+				array(
+					'component' => 'groups',
+					'type'      => 'activity_update',
+				)
+			)
+		);
+
+		$item = ass_digest_format_item( $activity, 'dig' );
+		$this->assertStringNotContainsString( 'http://style', $item );
+		$this->assertStringContainsString( '<a style="" class="digest-item-view-link" href="', $item );
+	}
+
+	public function test_view_link_style_should_be_filterable() {
+		$activity = new BP_Activity_Activity(
+			self::factory()->activity->create(
+				array(
+					'component' => 'groups',
+					'type'      => 'activity_update',
+				)
+			)
+		);
+
+		$callback = function ( $css ) {
+			$css['view_link'] = 'style="color:#f00;"';
+			return $css;
+		};
+
+		add_filter( 'ass_email_css', $callback );
+		$item = ass_digest_format_item( $activity, 'dig' );
+		remove_filter( 'ass_email_css', $callback );
+
+		$this->assertStringContainsString( '<a style="color:#f00;" class="digest-item-view-link"', $item );
 	}
 
 	public function use_mockmailer() {
