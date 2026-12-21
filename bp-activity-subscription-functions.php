@@ -703,10 +703,17 @@ function bpges_generate_notification( BPGES_Queued_Item $queued_item ) {
 	// Set group status to subscription type.
 	$group_status = $sub ? $sub->type : '';
 
+	// Must come before the activity is loaded, since its action string is translated.
+	$switched_locale = bpges_switch_to_user_locale( $user_id );
+
 	$activity = new BP_Activity_Activity( $activity_id );
 
 	// The item may have been deleted or marked as spam since it was queued.
 	if ( empty( $activity->id ) || $activity->is_spam ) {
+		if ( $switched_locale ) {
+			restore_previous_locale();
+		}
+
 		return;
 	}
 
@@ -1006,6 +1013,25 @@ If you feel this service is being misused please speak to the website administra
 			remove_filter( 'bp_email_set_content_html', 'bp_activity_filter_kses', 6 );
 		}
 	}
+
+	if ( $switched_locale ) {
+		restore_previous_locale();
+	}
+}
+
+/**
+ * Switches to a user's locale, so that emails are generated in the recipient's language.
+ *
+ * If this returns true, call restore_previous_locale() when finished.
+ *
+ * @since 4.3.1
+ *
+ * @param int $user_id ID of the user.
+ * @return bool True if the locale was switched. False if there was no need to switch, if the
+ *              user's language is not installed, or if running WordPress earlier than 6.2.
+ */
+function bpges_switch_to_user_locale( $user_id ) {
+	return function_exists( 'switch_to_user_locale' ) && switch_to_user_locale( $user_id );
 }
 
 /**
@@ -2835,6 +2861,8 @@ function ass_send_welcome_email( $group_id, $user_id ) {
 		return;
 	}
 
+	$switched_locale = bpges_switch_to_user_locale( $user_id );
+
 	if ( 'yes' === bp_get_option( 'ass-global-unsubscribe-link' ) ) {
 		$global_link = ass_get_group_unsubscribe_link_for_user( $user_id, 0, true );
 
@@ -2874,6 +2902,10 @@ function ass_send_welcome_email( $group_id, $user_id ) {
 			'content' => $message,
 		]
 	);
+
+	if ( $switched_locale ) {
+		restore_previous_locale();
+	}
 }
 add_action( 'groups_join_group', 'ass_send_welcome_email', 10, 2 );
 

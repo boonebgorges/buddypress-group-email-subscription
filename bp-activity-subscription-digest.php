@@ -85,7 +85,13 @@ function bpges_process_digest_for_user( $user_id, $type, $timestamp, $is_preview
 		sort( $group_activity_ids );
 	}
 
+	$switched_locale = bpges_switch_to_user_locale( $user_id );
+
 	$sent_activity_ids = bpges_generate_digest( $user_id, $type, $sorted_by_group, $is_preview );
+
+	if ( $switched_locale ) {
+		restore_previous_locale();
+	}
 
 	if ( ! $is_preview ) {
 		// Collate queued-item IDs for bulk deletion.
@@ -524,8 +530,12 @@ function ass_digest_format_item( $item, $type ) {
 
 	$replies = '';
 
+	// Items contain translated text, so each locale must be cached separately.
+	$locale    = function_exists( 'determine_locale' ) ? determine_locale() : get_locale();
+	$cache_key = 'digest_item_' . $type . '_' . $item->id . '_' . $locale;
+
 	//load from the cache if it exists
-	$item_cached = wp_cache_get( 'digest_item_' . $type . '_' . $item->id, 'ass' );
+	$item_cached = wp_cache_get( $cache_key, 'ass' );
 	if ( $item_cached ) {
 		return $item_cached;
 	}
@@ -586,7 +596,7 @@ function ass_digest_format_item( $item, $type ) {
 
 	// save the cache
 	if ( $item->id ) {
-		wp_cache_set( 'digest_item_' . $type . '_' . $item->id, $item_message, 'ass' );
+		wp_cache_set( $cache_key, $item_message, 'ass' );
 	}
 
 	return $item_message;
