@@ -5,6 +5,7 @@
 .idea
 
 /vendor/
+/dist/
 
 /phpunit.xml
 /multisite.xml

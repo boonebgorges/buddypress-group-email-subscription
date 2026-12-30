@@ -1,0 +1,42 @@
+# Files and directories excluded from the wordpress.org release package.
+# Used by bin/build-dist (rsync --exclude-from), so patterns follow rsync rules:
+# a leading slash anchors to the plugin root.
+#
+# vendor/ and composer.json are deliberately NOT excluded.
+# bp-activity-subscription.php requires vendor/autoload.php, and wordpress.org
+# asks for composer.json alongside vendor/. bin/build-dist installs vendor/
+# without dev dependencies.
+
+# Version control
+/.git
+.gitignore
+/.distignore
+
+# Tests and CI
+/tests
+/phpunit.xml
+/phpunit.xml.dist
+/multisite.xml
+/multisite.xml.dist
+.phpunit.result.cache
+/.travis.yml
+/.github
+
+# Coding standards
+/phpcs.xml
+/phpcs.xml.dist
+
+# Composer
+/composer.lock
+
+# Release build
+/bin
+/dist
+
+# wordpress.org screenshots, which live in the /assets directory of the svn repo
+/screenshot-*.png
+
+# Local and editor files
+.DS_Store
+.idea
+*.sw*
