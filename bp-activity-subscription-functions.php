@@ -1028,10 +1028,31 @@ If you feel this service is being misused please speak to the website administra
  *
  * @param int $user_id ID of the user.
  * @return bool True if the locale was switched. False if there was no need to switch, if the
- *              user's language is not installed, or if running WordPress earlier than 6.2.
+ *              user's language is not installed, or if running WordPress earlier than 4.7.
  */
 function bpges_switch_to_user_locale( $user_id ) {
-	return function_exists( 'switch_to_user_locale' ) && switch_to_user_locale( $user_id );
+	if ( ! function_exists( 'switch_to_locale' ) ) {
+		return false;
+	}
+
+	/**
+	 * Filters the locale used to generate emails for a recipient.
+	 *
+	 * Useful for plugins that store a user's language somewhere other than WordPress's user
+	 * locale. The language must be installed: if it isn't, the locale is not switched.
+	 *
+	 * @since 4.3.1
+	 *
+	 * @param string $locale  Locale. Defaults to the user's locale.
+	 * @param int    $user_id ID of the user.
+	 */
+	$locale = apply_filters( 'bpges_recipient_locale', get_user_locale( $user_id ), $user_id );
+
+	if ( ! $locale || ! is_string( $locale ) ) {
+		return false;
+	}
+
+	return switch_to_locale( $locale, $user_id );
 }
 
 /**

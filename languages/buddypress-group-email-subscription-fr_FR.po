@@ -48,7 +48,7 @@ msgstr "à"
 # @ bp-ass
 #: bp-activity-subscription-digest.php:184
 msgid "(%s items)"
-msgstr "(%S articles)"
+msgstr "(%s articles)"
 
 # @ bp-ass
 #: bp-activity-subscription-digest.php:195

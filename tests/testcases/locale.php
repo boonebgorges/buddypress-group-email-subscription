@@ -183,4 +183,60 @@ class BPGES_Tests_Locale extends BP_UnitTestCase {
 		$this->assertStringContainsString( 'Individuelle Gruppen-Email-Einstellungen', $this->emails['de@example.org']['html'] );
 		$this->assertFalse( is_locale_switched() );
 	}
+
+	public function test_recipient_locale_should_be_filterable() {
+		$created = $this->create_activity( 'dig' );
+		$user_id = $created['users']['en'];
+
+		$filter = function ( $locale, $filtered_user_id ) use ( $user_id ) {
+			return $filtered_user_id === $user_id ? 'de_DE' : $locale;
+		};
+
+		add_filter( 'bpges_recipient_locale', $filter, 10, 2 );
+		bpges_process_digest_for_user( $user_id, 'dig', gmdate( 'Y-m-d H:i:s', time() + 10 ) );
+		remove_filter( 'bpges_recipient_locale', $filter, 10 );
+
+		$this->assertStringContainsString( 'Deine tägliche Zusammenfassung', $this->emails['en@example.org']['subject'] );
+		$this->assertFalse( is_locale_switched() );
+	}
+
+	public function test_empty_recipient_locale_should_not_switch_locale() {
+		$created = $this->create_activity( 'dig' );
+
+		add_filter( 'bpges_recipient_locale', '__return_empty_string' );
+		bpges_process_digest_for_user( $created['users']['de'], 'dig', gmdate( 'Y-m-d H:i:s', time() + 10 ) );
+		remove_filter( 'bpges_recipient_locale', '__return_empty_string' );
+
+		$this->assertStringContainsString( 'Your daily digest', $this->emails['de@example.org']['subject'] );
+	}
+
+	/**
+	 * An invalid placeholder causes a fatal error, which stops a whole batch of emails.
+	 */
+	public function test_bundled_translations_should_have_valid_placeholders() {
+		$errors = array();
+
+		foreach ( glob( BPGES_PLUGIN_DIR . '/languages/*.mo' ) as $file ) {
+			$mo = new MO();
+			$this->assertTrue( $mo->import_from_file( $file ), $file );
+
+			foreach ( $mo->entries as $entry ) {
+				// Strings without placeholders aren't passed to sprintf().
+				if ( false === strpos( $entry->singular, '%' ) ) {
+					continue;
+				}
+
+				foreach ( $entry->translations as $translation ) {
+					// More arguments than any string uses, so that only invalid specifiers fail.
+					try {
+						sprintf( $translation, ...array_fill( 0, 20, 'x' ) );
+					} catch ( ValueError $e ) {
+						$errors[] = basename( $file ) . ': "' . $translation . '": ' . $e->getMessage();
+					}
+				}
+			}
+		}
+
+		$this->assertSame( array(), $errors );
+	}
 }
